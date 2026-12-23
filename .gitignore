@@ -1,0 +1,9 @@
+grafo-out/
+grafo/out/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+!*.env.example

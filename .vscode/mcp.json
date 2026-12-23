@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "bastos-graph-memory": {
+      "type": "stdio",
+      "command": "py",
+      "args": ["-3", "-m", "grafo", "mcp"]
+    }
+  }
+}

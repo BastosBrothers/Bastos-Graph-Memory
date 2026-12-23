@@ -1,0 +1,51 @@
+name: Bastos Graph Memory — Actualización automática (BastosBrothers.sa)
+
+on:
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-bastos-graph-memory:
+    if: github.repository != 'BastosBrothers/Bastos-Graph-Memory'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verificar y aplicar actualización de Bastos Graph Memory
+        id: bgm
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m grafo update --text
+          if git status --porcelain | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Crear o actualizar Pull Request
+        if: steps.bgm.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "bastos-graph-memory-bot"
+          git config user.email "bastos-graph-memory-bot@bastosbrothers.sa"
+          git checkout -B bastos-graph-memory/update
+          git add grafo/ .cursor/rules/ .github/ AGENTS.md CLAUDE.md GEMINI.md .windsurfrules reglas-respaldo.lock.md || true
+          git commit -m "Actualiza Bastos Graph Memory (BastosBrothers.sa)"
+          git push -u origin bastos-graph-memory/update --force
+          gh pr list --head bastos-graph-memory/update --json number --jq '.[0].number' | grep -q . || \
+            gh pr create \
+              --title "Actualizar Bastos Graph Memory (BastosBrothers.sa)" \
+              --body "Pull Request automático generado por el actualizador de **Bastos Graph Memory** (**BastosBrothers.sa**). Revisa los cambios y haz merge cuando quieras aplicarlos."

@@ -1,0 +1,17 @@
+---
+description: Bastos Graph Memory (BastosBrothers.sa) — cambio mínimo completo, reutilización desde el grafo, tests en lógica arriesgada y rastreo de shortcut:.
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Bastos Graph Memory — Cambio mínimo completo (BastosBrothers.sa)
+
+Antes de escribir o modificar código, ejecuta `py -3 -m grafo check "<tarea>"` (o la herramienta MCP `check` de `Bastos Graph Memory`) y sigue `grafo/guides/SKILL.md`.
+
+## Obligatorio
+1. Reutiliza primero código, helpers o patrones que el grafo ya encontró en el proyecto antes de escribir código nuevo.
+2. Aplica el cambio más pequeño y completo que resuelve la tarea, actualizando todos los llamadores y dependientes detectados por el grafo.
+3. Nunca recortes validación en límites de confianza, manejo de errores que evita pérdida de datos, seguridad, accesibilidad ni requisitos pedidos por el usuario.
+4. Deja un test pequeño o comprobación directa cuando agregues lógica no trivial o corrijas un bug.
+5. Marca cualquier atajo deliberado con `shortcut: <límite>, <cuándo mejorar>` para que `py -3 -m grafo debt` lo rastree.
+6. Para revisiones y auditorías usa `py -3 -m grafo review` (`grafo/guides/REVIEW.md`), `py -3 -m grafo audit` (`grafo/guides/AUDIT.md`) y `py -3 -m grafo debt` (`grafo/guides/DEBT.md`).
