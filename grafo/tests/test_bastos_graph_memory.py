@@ -7,13 +7,17 @@ import json
 import os
 import stat
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
 from grafo import __author__, __project__
 from grafo.cli import main as cli_main
+from grafo.desktop import create_desktop_server, graph_payload, inspect_project, register_project, unregister_project
 from grafo.install import BACKUP_FILENAME, install_into, restore_rules
 from grafo.link import _module_candidates
 from grafo.mcp import call_tool
@@ -266,6 +270,76 @@ class BastosGraphMemoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(RuntimeError):
                 apply_archive(Path(tmp), buf.getvalue(), commit="bad")
+
+    def test_desktop_server_security_install_and_graph_view(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            reg_file = base / "projects.json"
+            target = base / "mi_proyecto"
+            target.mkdir()
+            (target / "app.py").write_text("def saludar():\n    return 'hola'\n", encoding="utf-8")
+
+            # Sin instalar: inspect marca installed=False y graph_payload no crea archivos
+            before = inspect_project(target, source_root=repo_root)
+            self.assertFalse(before["installed"])
+            with self.assertRaises(ValueError):
+                graph_payload(target)
+            self.assertFalse((target / "grafo").exists())
+
+            server, token = create_desktop_server(repo_root, port=0, reg_path=reg_file)
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                # GET / sirve la interfaz de Bastos Graph Memory
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as resp:
+                    html = resp.read().decode("utf-8")
+                    self.assertIn("Bastos Graph Memory", html)
+                    self.assertIn("BastosBrothers.sa", html)
+
+                # POST sin token CSRF debe devolver 403
+                bad_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/projects/add",
+                    data=json.dumps({"path": str(target)}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad_req, timeout=5)
+                self.assertEqual(ctx.exception.code, 403)
+
+                # POST con token válido instala Bastos Graph Memory en el proyecto seleccionado
+                inst_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/projects/install",
+                    data=json.dumps({"path": str(target)}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-BGM-Token": token},
+                    method="POST",
+                )
+                with urllib.request.urlopen(inst_req, timeout=15) as resp:
+                    inst_data = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(inst_data["ok"])
+                    self.assertTrue(inst_data["item"]["installed"])
+                    self.assertTrue(inst_data["item"]["rules_ok"])
+
+                # GET /api/graph devuelve los nodos del proyecto recién instalado
+                q = urllib.request.quote(str(target))
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/graph?path={q}", timeout=10) as resp:
+                    gdata = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(gdata["ok"])
+                    self.assertTrue(any(n["label"] == "saludar" for n in gdata["nodes"]))
+
+                # Registro y eliminación de la lista (sin borrar archivos)
+                register_project(target, reg_file)
+                unregister_project(str(target), reg_file)
+                self.assertTrue((target / "app.py").is_file())
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=3)
+                backup = target / BACKUP_FILENAME
+                if backup.exists():
+                    os.chmod(backup, stat.S_IREAD | stat.S_IWRITE)
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ py -3 -m grafo debt [--marker palabra]
 py -3 -m grafo restore-rules
 py -3 -m grafo update [--check]
 py -3 -m grafo install /ruta/al/proyecto
+py -3 -m grafo desktop [--port 8765]
 py -3 -m grafo mcp
 ```
 
@@ -50,6 +51,15 @@ Antes de cada consulta, **Bastos Graph Memory** compara hashes SHA-256 y reindex
 - `grafo/guides/DEBT.md`: registro automático de comentarios `shortcut: <límite>, <cuándo mejorar>` (`debt`).
 
 El nivel activo se guarda en `grafo/out/mode.json` (fuera de Git) y admite la variable de entorno `BGM_DEFAULT_MODE`.
+
+## App de escritorio (`desktop`)
+
+Abre la interfaz visual local de **Bastos Graph Memory** (**BastosBrothers.sa**) con `py -3 -m grafo desktop` (o doble clic en `grafo/desktop.cmd` en Windows / `grafo/desktop.sh` en macOS y Linux):
+
+- Permite seleccionar carpetas del equipo con el explorador nativo y ver qué proyectos tienen **Bastos Graph Memory** instalado.
+- Instala, repone reglas, reindexa o actualiza cualquier proyecto en 1 clic sin modificar archivos antes de que lo pidas.
+- Muestra el grafo interactivo de memoria (zoom, arrastre, filtros por tipo, búsqueda e inspector de llamadores/dependencias).
+- Opera solo en `127.0.0.1` con token CSRF de sesión y cero dependencias externas.
 
 ## Instalar en otros proyectos
 

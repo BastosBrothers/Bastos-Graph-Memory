@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from grafo.analysis import architecture, calls, change_impact, dead_code, outline, routes, schema, snippet
+from grafo.desktop import launch_desktop
 from grafo.install import install_into, restore_rules
 from grafo.mcp import serve
 from grafo.paths import find_root
@@ -236,6 +237,9 @@ def build_parser() -> argparse.ArgumentParser:
     inst_cmd = sub.add_parser("install", help="Instala Bastos Graph Memory en otro proyecto sin sobrescribir archivos existentes", parents=[shared])
     inst_cmd.add_argument("target", type=Path, help="Ruta de la carpeta del proyecto destino")
     inst_cmd.add_argument("--no-build", action="store_true", help="No construir el índice inicial al instalar")
+    desk_cmd = sub.add_parser("desktop", help="Abre la app de escritorio local para visualizar grafos y gestionar proyectos", parents=[shared])
+    desk_cmd.add_argument("--port", type=int, default=0, help="Puerto local en 127.0.0.1 (0 elige uno libre)")
+    desk_cmd.add_argument("--no-open", action="store_true", help="Inicia el servidor local sin abrir la ventana")
     sub.add_parser("mcp", help="Servidor MCP por stdin/stdout", parents=[shared])
     return parser
 
@@ -255,6 +259,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "mcp":
             return serve()
+        if args.command == "desktop":
+            return launch_desktop(root, port=args.port, open_window=not args.no_open)
         if args.command == "mode":
             report = execution_mode(root, level=args.level)
             report["command"] = "mode"

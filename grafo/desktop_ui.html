@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bastos Graph Memory — Desktop (BastosBrothers.sa)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #1e293b;
+    --border: #263248;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #0284c7;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    overflow: hidden;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 310px 1fr 310px;
+    grid-template-rows: 54px 1fr 28px;
+    height: 100vh;
+  }
+  header {
+    grid-column: 1 / -1;
+    background: #0f172a;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .brand-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+  .brand small {
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: #29364f; border-color: #3b4c6b; }
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  button.primary {
+    background: var(--accent-2);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: #0369a1; }
+  button.ok {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: rgba(34, 197, 94, 0.5);
+    color: #86efac;
+  }
+  button.danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  aside.sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pane-head {
+    padding: 12px 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pane-head h2 {
+    margin: 0 0 8px 0;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .add-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  input[type="text"], input[type="search"] {
+    width: 100%;
+    background: #0b1120;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 12.5px;
+  }
+  .project-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .project-card {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .project-card:hover { border-color: #475569; }
+  .project-card.active {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.08);
+  }
+  .proj-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .proj-name {
+    font-weight: 700;
+    font-size: 13.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill.installed { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+  .pill.missing { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+  .pill.error { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+  .proj-path {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 4px 0 6px 0;
+    word-break: break-all;
+  }
+  .proj-meta {
+    font-size: 11.5px;
+    color: #cbd5e1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .proj-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .proj-actions button {
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+  main.canvas-pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #132038 0%, #0b1120 75%);
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(15, 23, 42, 0.9);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .toolbar input[type="search"] { width: 220px; }
+  .kind-filters {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .kind-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .kind-chip.on { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .canvas-wrap {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+  }
+  canvas#graphCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  canvas#graphCanvas:active { cursor: grabbing; }
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .empty-state strong { color: var(--text); font-size: 15px; margin-bottom: 6px; }
+  .zoom-controls {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    gap: 6px;
+  }
+  aside.inspector {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .inspector-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 13px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .kv { margin-bottom: 8px; }
+  .kv-label { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+  .kv-val { color: var(--text); word-break: break-word; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; }
+  .list-box {
+    margin: 6px 0 12px 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .list-box li {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .list-box li:hover { border-color: var(--accent); }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 40px;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--accent);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45);
+    display: none;
+    z-index: 50;
+  }
+  footer {
+    grid-column: 1 / -1;
+    background: #090e1a;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>Bastos Graph Memory</span>
+      <small>BastosBrothers.sa · Desktop v__BGM_VERSION__</small>
+    </div>
+    <div class="header-actions">
+      <span id="graphStats" style="font-size:12px;color:#94a3b8;"></span>
+      <button type="button" id="btnRefreshAll" title="Refrescar lista de proyectos">Refrescar</button>
+      <button type="button" id="btnCloseApp" class="danger" title="Cerrar servidor local">Cerrar app</button>
+    </div>
+  </header>
+
+  <aside class="sidebar" aria-label="Proyectos registrados">
+    <div class="pane-head">
+      <h2>Proyectos y carpetas</h2>
+      <button type="button" id="btnPickFolder" class="primary" style="width:100%;">+ Elegir carpeta en el equipo</button>
+      <div class="add-row">
+        <input type="text" id="inputManualPath" placeholder="O pega una ruta de carpeta..." aria-label="Ruta de carpeta">
+        <button type="button" id="btnAddManual">Añadir</button>
+      </div>
+    </div>
+    <div class="project-list" id="projectList"></div>
+  </aside>
+
+  <main class="canvas-pane" aria-label="Visualizador del grafo">
+    <div class="toolbar">
+      <input type="search" id="searchNode" placeholder="Buscar archivo, función o ruta..." aria-label="Buscar nodo en el grafo">
+      <div class="kind-filters" id="kindFilters"></div>
+      <button type="button" id="btnRelayout">Reordenar</button>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="graphCanvas" aria-label="Mapa interactivo de Bastos Graph Memory"></canvas>
+      <div class="empty-state" id="emptyState">
+        <strong>Selecciona un proyecto a la izquierda</strong>
+        <span>Visualiza su grafo interactivo o instala Bastos Graph Memory en cualquier carpeta en 1 clic.</span>
+      </div>
+      <div class="zoom-controls">
+        <button type="button" id="btnZoomIn" aria-label="Acercar">+</button>
+        <button type="button" id="btnZoomOut" aria-label="Alejar">−</button>
+        <button type="button" id="btnZoomReset" aria-label="Centrar vista">Centrar</button>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="Inspector del grafo">
+    <div class="pane-head">
+      <h2>Inspector</h2>
+    </div>
+    <div class="inspector-body" id="inspectorBody">
+      <p style="color:#94a3b8;margin-top:0;">Haz clic en cualquier nodo del grafo para ver su archivo, línea, llamadores y dependencias.</p>
+    </div>
+  </aside>
+
+  <footer>
+    <span><strong>Bastos Graph Memory</strong> · BastosBrothers.sa (local 127.0.0.1)</span>
+    <span id="statusBar">Listo</span>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const TOKEN = "__BGM_TOKEN__";
+  const KIND_COLORS = {
+    file: "#38bdf8",
+    function: "#22c55e",
+    class: "#a78bfa",
+    method: "#34d399",
+    route: "#fb923c",
+    shortcut: "#facc15",
+    skill: "#f472b6",
+    rule: "#94a3b8",
+  };
+  const ALL_KINDS = ["file", "function", "class", "method", "route", "shortcut", "skill", "rule"];
+  let activeKinds = new Set(["file", "function", "class", "method", "route", "shortcut"]);
+  let projects = [];
+  let selectedProject = null;
+  let graphData = null;
+  let nodes = [];
+  let edges = [];
+  let nodeById = new Map();
+  let selectedNodeId = null;
+
+  // Cámara del canvas
+  let cam = { x: 0, y: 0, zoom: 1 };
+  let draggingNode = null;
+  let panning = false;
+  let lastMouse = { x: 0, y: 0 };
+
+  const canvas = document.getElementById("graphCanvas");
+  const ctx = canvas.getContext("2d");
+  const projectListEl = document.getElementById("projectList");
+  const inspectorEl = document.getElementById("inspectorBody");
+  const emptyEl = document.getElementById("emptyState");
+  const statsEl = document.getElementById("graphStats");
+  const statusBar = document.getElementById("statusBar");
+  const toastEl = document.getElementById("toast");
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.style.display = "block";
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(() => { toastEl.style.display = "none"; }, 3500);
+    statusBar.textContent = msg;
+  }
+
+  async function apiGet(url) {
+    const r = await fetch(url);
+    const data = await r.json();
+    if (!r.ok || !data.ok) throw new Error(data.error || "Error de servidor");
+    return data;
+  }
+
+  async function apiPost(url, body = {}) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-BGM-Token": TOKEN },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json();
+    if (!r.ok || !data.ok) throw new Error(data.error || "Error de operación");
+    return data;
+  }
+
+  function buildKindChips() {
+    const host = document.getElementById("kindFilters");
+    host.innerHTML = "";
+    for (const kind of ALL_KINDS) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "kind-chip" + (activeKinds.has(kind) ? " on" : "");
+      el.innerHTML = `<span class="dot" style="background:${KIND_COLORS[kind] || '#cbd5e1'}"></span>${kind}`;
+      el.onclick = () => {
+        if (activeKinds.has(kind)) activeKinds.delete(kind); else activeKinds.add(kind);
+        buildKindChips();
+        if (selectedProject) loadProjectGraph(selectedProject.path);
+      };
+      host.appendChild(el);
+    }
+  }
+
+  async function loadProjects(keepSelection = true) {
+    try {
+      const data = await apiGet("/api/projects");
+      projects = data.projects || [];
+      renderProjects();
+      if (keepSelection && selectedProject) {
+        const refreshed = projects.find(p => p.path === selectedProject.path);
+        if (refreshed) selectedProject = refreshed;
+      } else if (!selectedProject && projects.length > 0) {
+        selectProject(projects[0]);
+      }
+    } catch (err) {
+      toast("Error: " + err.message);
+    }
+  }
+
+  function renderProjects() {
+    projectListEl.innerHTML = "";
+    if (!projects.length) {
+      projectListEl.innerHTML = `<div style="color:#94a3b8;font-size:12px;padding:8px;">Aún no hay carpetas registradas. Usa "+ Elegir carpeta en el equipo".</div>`;
+      return;
+    }
+    for (const p of projects) {
+      const card = document.createElement("div");
+      card.className = "project-card" + (selectedProject && selectedProject.path === p.path ? " active" : "");
+      const pillClass = !p.exists ? "error" : (p.installed ? "installed" : "missing");
+      const pillText = !p.exists ? "No encontrada" : (p.installed ? (p.rules_ok ? "Instalado" : "Reglas incompletas") : "Sin instalar");
+      card.innerHTML = `
+        <div class="proj-top">
+          <span class="proj-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+          <span class="pill ${pillClass}">${pillText}</span>
+        </div>
+        <div class="proj-path">${escapeHtml(p.path)}</div>
+        <div class="proj-meta">
+          <span>Archivos: ${p.file_count}</span>
+          <span>Nodos: ${p.node_count}</span>
+          <span>Aristas: ${p.edge_count}</span>
+        </div>
+        <div class="proj-actions"></div>
+      `;
+      card.onclick = (e) => {
+        if (e.target.tagName === "BUTTON") return;
+        selectProject(p);
+      };
+      const actions = card.querySelector(".proj-actions");
+      if (p.exists && !p.installed) {
+        const b = mkBtn("Instalar Bastos Graph Memory", "primary", async () => {
+          toast("Instalando Bastos Graph Memory en " + p.name + "...");
+          try {
+            await apiPost("/api/projects/install", { path: p.path });
+            toast("Instalado e indexado en " + p.name);
+            await loadProjects(true);
+            selectProject(projects.find(x => x.path === p.path) || p);
+          } catch (err) { toast("Error: " + err.message); }
+        });
+        actions.appendChild(b);
+      } else if (p.exists && p.installed) {
+        actions.appendChild(mkBtn("Ver grafo", "ok", () => selectProject(p)));
+        actions.appendChild(mkBtn("Reindexar", "", async () => {
+          toast("Reconstruyendo grafo de " + p.name + "...");
+          try {
+            await apiPost("/api/projects/rebuild", { path: p.path });
+            toast("Grafo reconstruido");
+            await loadProjects(true);
+            if (selectedProject && selectedProject.path === p.path) loadProjectGraph(p.path);
+          } catch (err) { toast("Error: " + err.message); }
+        }));
+        if (!p.rules_ok) {
+          actions.appendChild(mkBtn("Reponer reglas", "primary", async () => {
+            try {
+              const res = await apiPost("/api/projects/restore-rules", { path: p.path });
+              toast("Reglas repuestas (" + (res.result.count || 0) + ")");
+              await loadProjects(true);
+            } catch (err) { toast("Error: " + err.message); }
+          }));
+        }
+        if (!p.is_source) {
+          actions.appendChild(mkBtn("Actualizar", "", async () => {
+            toast("Comprobando actualización oficial...");
+            try {
+              const res = await apiPost("/api/projects/update", { path: p.path, check_only: false });
+              toast(res.result.applied ? "Actualizado al commit " + res.result.latest_short : "Ya está al día (" + res.result.latest_short + ")");
+              await loadProjects(true);
+            } catch (err) { toast("Error: " + err.message); }
+          }));
+        }
+      }
+      if (!p.is_source) {
+        actions.appendChild(mkBtn("Quitar", "danger", async () => {
+          await apiPost("/api/projects/remove", { path: p.path });
+          if (selectedProject && selectedProject.path === p.path) {
+            selectedProject = null;
+            graphData = null;
+            nodes = [];
+            edges = [];
+            draw();
+          }
+          await loadProjects(false);
+          toast("Proyecto quitado de la lista (archivos intactos)");
+        }));
+      }
+      projectListEl.appendChild(card);
+    }
+  }
+
+  function mkBtn(label, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    return b;
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  async function selectProject(p) {
+    selectedProject = p;
+    selectedNodeId = null;
+    renderProjects();
+    if (!p.exists) {
+      nodes = []; edges = []; draw();
+      emptyEl.style.display = "flex";
+      emptyEl.style.pointerEvents = "none";
+      emptyEl.innerHTML = `<strong>Carpeta no encontrada</strong><span>${escapeHtml(p.path)}</span>`;
+      return;
+    }
+    if (!p.installed) {
+      nodes = []; edges = []; graphData = null; draw();
+      statsEl.textContent = `${p.name}: sin instalar`;
+      emptyEl.style.display = "flex";
+      emptyEl.style.pointerEvents = "auto";
+      emptyEl.innerHTML = `<strong>${escapeHtml(p.name)} aún no tiene Bastos Graph Memory</strong><span style="margin-bottom:12px;">Instálalo en 1 clic para generar su grafo de memoria y activar las reglas para todos los agentes.</span><button type="button" id="btnCenterInstall" class="primary">Instalar Bastos Graph Memory aquí</button>`;
+      document.getElementById("btnCenterInstall").onclick = async () => {
+        toast("Instalando Bastos Graph Memory en " + p.name + "...");
+        try {
+          await apiPost("/api/projects/install", { path: p.path });
+          toast("Instalado e indexado en " + p.name);
+          await loadProjects(true);
+          const updated = projects.find(x => x.path === p.path);
+          if (updated) selectProject(updated);
+        } catch (err) { toast("Error: " + err.message); }
+      };
+      inspectorEl.innerHTML = `<p style="color:#94a3b8;margin-top:0;">Esta carpeta aún no tiene <strong>Bastos Graph Memory</strong>. No se modificó ningún archivo hasta que pulses instalar.</p>`;
+      return;
+    }
+    emptyEl.style.pointerEvents = "none";
+    await loadProjectGraph(p.path);
+  }
+
+  async function loadProjectGraph(projectPath) {
+    statusBar.textContent = "Cargando grafo...";
+    const q = encodeURIComponent(document.getElementById("searchNode").value.trim());
+    const kinds = encodeURIComponent(Array.from(activeKinds).join(","));
+    try {
+      const data = await apiGet(`/api/graph?path=${encodeURIComponent(projectPath)}&kinds=${kinds}&q=${q}&max_nodes=320`);
+      graphData = data;
+      prepareLayout(data.nodes || [], data.edges || []);
+      const s = data.stats || {};
+      statsEl.textContent = `${data.name}: ${s.shown_nodes}/${s.total_nodes} nodos · ${s.shown_edges}/${s.total_edges} aristas`;
+      emptyEl.style.display = nodes.length ? "none" : "flex";
+      if (!nodes.length) {
+        emptyEl.innerHTML = `<strong>Sin nodos con los filtros actuales</strong><span>Activa más tipos de nodo o limpia la búsqueda.</span>`;
+      }
+      renderOverviewInspector();
+      resetCamera();
+      draw();
+      statusBar.textContent = "Grafo actualizado: " + data.name;
+    } catch (err) {
+      toast("Error cargando grafo: " + err.message);
+    }
+  }
+
+  function prepareLayout(rawNodes, rawEdges) {
+    nodeById = new Map();
+    const groups = new Map();
+    for (const n of rawNodes) {
+      const g = n.path || "_root";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(n);
+    }
+    const groupKeys = Array.from(groups.keys());
+    const radiusBase = Math.max(180, Math.sqrt(rawNodes.length) * 38);
+    nodes = [];
+    groupKeys.forEach((gk, gi) => {
+      const angle = (gi / Math.max(1, groupKeys.length)) * Math.PI * 2;
+      const gx = Math.cos(angle) * radiusBase;
+      const gy = Math.sin(angle) * radiusBase;
+      const list = groups.get(gk);
+      list.forEach((n, idx) => {
+        const subAngle = (idx / Math.max(1, list.length)) * Math.PI * 2;
+        const subR = n.kind === "file" ? 0 : (36 + (idx % 3) * 22);
+        const item = {
+          ...n,
+          x: gx + Math.cos(subAngle) * subR,
+          y: gy + Math.sin(subAngle) * subR,
+          vx: 0,
+          vy: 0,
+          r: n.kind === "file" ? 10 : Math.min(11, 5 + Math.log2(1 + (n.degree || 0)) * 1.5),
+        };
+        nodes.push(item);
+        nodeById.set(item.id, item);
+      });
+    });
+    edges = rawEdges.filter(e => nodeById.has(e.source) && nodeById.has(e.target));
+
+    // Pasada corta de relajación para separar solapamientos sin congelar el hilo.
+    const iters = nodes.length > 220 ? 35 : 70;
+    for (let step = 0; step < iters; step++) {
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x || 0.01;
+          const dy = a.y - b.y || 0.01;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 22000) continue;
+          const d = Math.sqrt(d2) || 1;
+          const rep = 320 / (d2 + 80);
+          a.vx += (dx / d) * rep;
+          a.vy += (dy / d) * rep;
+          b.vx -= (dx / d) * rep;
+          b.vy -= (dy / d) * rep;
+        }
+      }
+      for (const e of edges) {
+        const a = nodeById.get(e.source);
+        const b = nodeById.get(e.target);
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const targetLen = e.rel === "contains" ? 48 : 130;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const f = (d - targetLen) * 0.018;
+        a.vx += (dx / d) * f;
+        a.vy += (dy / d) * f;
+        b.vx -= (dx / d) * f;
+        b.vy -= (dy / d) * f;
+      }
+      for (const n of nodes) {
+        n.x += n.vx * 0.6;
+        n.y += n.vy * 0.6;
+        n.vx *= 0.55;
+        n.vy *= 0.55;
+      }
+    }
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function resetCamera() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    if (!nodes.length) {
+      cam = { x: rect.width / 2, y: rect.height / 2, zoom: 1 };
+      return;
+    }
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      if (n.x < minX) minX = n.x;
+      if (n.x > maxX) maxX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.y > maxY) maxY = n.y;
+    }
+    const w = Math.max(120, maxX - minX + 140);
+    const h = Math.max(120, maxY - minY + 140);
+    const zoom = Math.min(1.6, Math.max(0.25, Math.min(rect.width / w, rect.height / h)));
+    cam.zoom = zoom;
+    cam.x = rect.width / 2 - ((minX + maxX) / 2) * zoom;
+    cam.y = rect.height / 2 - ((minY + maxY) / 2) * zoom;
+  }
+
+  function worldToScreen(x, y) { return { x: x * cam.zoom + cam.x, y: y * cam.zoom + cam.y }; }
+  function screenToWorld(x, y) { return { x: (x - cam.x) / cam.zoom, y: (y - cam.y) / cam.zoom }; }
+
+  function draw() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    if (!nodes.length) return;
+
+    const connected = new Set();
+    if (selectedNodeId) {
+      connected.add(selectedNodeId);
+      for (const e of edges) {
+        if (e.source === selectedNodeId) connected.add(e.target);
+        if (e.target === selectedNodeId) connected.add(e.source);
+      }
+    }
+
+    // Aristas
+    for (const e of edges) {
+      const a = nodeById.get(e.source);
+      const b = nodeById.get(e.target);
+      const pa = worldToScreen(a.x, a.y);
+      const pb = worldToScreen(b.x, b.y);
+      const hi = selectedNodeId && (e.source === selectedNodeId || e.target === selectedNodeId);
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.lineWidth = hi ? 1.8 : 0.85;
+      ctx.strokeStyle = hi
+        ? (e.rel === "calls" ? "#38bdf8" : e.rel === "imports" ? "#a78bfa" : "#64748b")
+        : (selectedNodeId ? "rgba(100,116,139,0.12)" : "rgba(148,163,184,0.22)");
+      ctx.stroke();
+    }
+
+    // Nodos
+    for (const n of nodes) {
+      const p = worldToScreen(n.x, n.y);
+      const dimmed = selectedNodeId && !connected.has(n.id);
+      const radius = Math.max(3.5, n.r * Math.min(1.4, Math.max(0.7, cam.zoom)));
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = KIND_COLORS[n.kind] || "#cbd5e1";
+      ctx.globalAlpha = dimmed ? 0.2 : 1;
+      ctx.fill();
+      if (n.id === selectedNodeId) {
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      }
+      if (cam.zoom >= 0.65 || n.kind === "file" || n.id === selectedNodeId || (selectedNodeId && connected.has(n.id))) {
+        ctx.font = n.id === selectedNodeId ? "600 12px Segoe UI, sans-serif" : "11px Segoe UI, sans-serif";
+        ctx.fillStyle = dimmed ? "rgba(226,232,240,0.2)" : "#e2e8f0";
+        ctx.fillText(n.label.slice(0, 32), p.x + radius + 5, p.y + 4);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function findNodeAt(sx, sy) {
+    const w = screenToWorld(sx, sy);
+    let best = null;
+    let bestDist = Infinity;
+    for (const n of nodes) {
+      const dx = n.x - w.x;
+      const dy = n.y - w.y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const hitR = (n.r + 6) / Math.max(0.5, cam.zoom);
+      if (d <= hitR && d < bestDist) {
+        best = n;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function renderOverviewInspector() {
+    if (!graphData) return;
+    const arch = graphData.architecture || {};
+    const debt = graphData.debt || {};
+    const hotspots = arch.hotspots || [];
+    const langs = Object.entries(arch.languages || {}).map(([k, v]) => `${k}: ${v}`).join(" · ") || "-";
+    inspectorEl.innerHTML = `
+      <div class="kv"><div class="kv-label">Proyecto</div><div class="kv-val">${escapeHtml(graphData.name)}</div></div>
+      <div class="kv"><div class="kv-label">Lenguajes</div><div class="kv-val">${escapeHtml(langs)}</div></div>
+      <div class="kv"><div class="kv-label">Resumen</div><div class="kv-val">Archivos: ${arch.files || 0} · Rutas: ${arch.routes || 0} · Código muerto: ${arch.dead_candidates || 0}</div></div>
+      <div class="kv"><div class="kv-label">Atajos shortcut:</div><div class="kv-val">${escapeHtml(debt.summary || "Sin deuda")}</div></div>
+      ${graphData.truncated_nodes ? `<div class="kv" style="color:#fcd34d;">Vista acotada (+${graphData.truncated_nodes} nodos ocultos). Usa la búsqueda o filtros para enfocar.</div>` : ""}
+      <div class="kv-label" style="margin-top:10px;">Puntos calientes (más llamados)</div>
+      <ul class="list-box" id="hotspotList"></ul>
+    `;
+    const hl = document.getElementById("hotspotList");
+    if (!hotspots.length) {
+      hl.innerHTML = `<li style="color:#94a3b8;cursor:default;">Sin puntos calientes detectados.</li>`;
+    } else {
+      for (const h of hotspots.slice(0, 10)) {
+        const li = document.createElement("li");
+        li.textContent = `${h.label} (${h.callers} llamadores) — ${h.path}`;
+        li.onclick = () => {
+          const match = nodes.find(n => n.label === h.label && n.path === h.path);
+          if (match) { selectedNodeId = match.id; renderNodeInspector(match); draw(); }
+        };
+        hl.appendChild(li);
+      }
+    }
+  }
+
+  function renderNodeInspector(n) {
+    const incoming = edges.filter(e => e.target === n.id).map(e => ({ rel: e.rel, node: nodeById.get(e.source) })).filter(x => x.node);
+    const outgoing = edges.filter(e => e.source === n.id).map(e => ({ rel: e.rel, node: nodeById.get(e.target) })).filter(x => x.node);
+    inspectorEl.innerHTML = `
+      <button type="button" id="btnBackOverview" style="margin-bottom:10px;">← Resumen del proyecto</button>
+      <div class="kv"><div class="kv-label">Nodo (${escapeHtml(n.kind)})</div><div class="kv-val">${escapeHtml(n.label)}</div></div>
+      <div class="kv"><div class="kv-label">Ubicación</div><div class="kv-val">${escapeHtml(n.path)}:${n.line}</div></div>
+      ${n.kind === "shortcut" ? `<div class="kv"><div class="kv-label">Límite / Mejora</div><div class="kv-val">${escapeHtml(n.ceiling)} | ${escapeHtml(n.upgrade || "sin disparador")}</div></div>` : ""}
+      <div class="kv-label">Entrantes (${incoming.length})</div>
+      <ul class="list-box" id="inList"></ul>
+      <div class="kv-label">Salientes (${outgoing.length})</div>
+      <ul class="list-box" id="outList"></ul>
+    `;
+    document.getElementById("btnBackOverview").onclick = () => {
+      selectedNodeId = null;
+      renderOverviewInspector();
+      draw();
+    };
+    const fill = (id, list) => {
+      const ul = document.getElementById(id);
+      if (!list.length) {
+        ul.innerHTML = `<li style="color:#94a3b8;cursor:default;">Ninguno en la vista actual</li>`;
+        return;
+      }
+      for (const item of list.slice(0, 25)) {
+        const li = document.createElement("li");
+        li.textContent = `[${item.rel}] ${item.node.label} (${item.node.path})`;
+        li.onclick = () => {
+          selectedNodeId = item.node.id;
+          renderNodeInspector(item.node);
+          draw();
+        };
+        ul.appendChild(li);
+      }
+    };
+    fill("inList", incoming);
+    fill("outList", outgoing);
+  }
+
+  // Eventos de canvas
+  canvas.addEventListener("mousedown", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const hit = findNodeAt(sx, sy);
+    lastMouse = { x: e.clientX, y: e.clientY };
+    if (hit) {
+      draggingNode = hit;
+      selectedNodeId = hit.id;
+      renderNodeInspector(hit);
+      draw();
+    } else {
+      panning = true;
+    }
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (draggingNode) {
+      const rect = canvas.getBoundingClientRect();
+      const w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+      draggingNode.x = w.x;
+      draggingNode.y = w.y;
+      draw();
+    } else if (panning) {
+      cam.x += e.clientX - lastMouse.x;
+      cam.y += e.clientY - lastMouse.y;
+      lastMouse = { x: e.clientX, y: e.clientY };
+      draw();
+    }
+  });
+  window.addEventListener("mouseup", () => { draggingNode = null; panning = false; });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const before = screenToWorld(mx, my);
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    cam.zoom = Math.min(3.5, Math.max(0.18, cam.zoom * factor));
+    cam.x = mx - before.x * cam.zoom;
+    cam.y = my - before.y * cam.zoom;
+    draw();
+  }, { passive: false });
+
+  // Botones globales
+  document.getElementById("btnPickFolder").onclick = async () => {
+    statusBar.textContent = "Esperando selección de carpeta...";
+    try {
+      const res = await apiPost("/api/pick-folder");
+      if (res.path) {
+        await loadProjects(true);
+        const found = projects.find(p => p.path === res.path);
+        if (found) selectProject(found);
+        toast("Carpeta agregada: " + res.path);
+      } else {
+        statusBar.textContent = "Selección cancelada";
+      }
+    } catch (err) { toast("Error: " + err.message); }
+  };
+
+  document.getElementById("btnAddManual").onclick = async () => {
+    const input = document.getElementById("inputManualPath");
+    const raw = input.value.trim();
+    if (!raw) return;
+    try {
+      const res = await apiPost("/api/projects/add", { path: raw });
+      input.value = "";
+      await loadProjects(true);
+      if (res.item) selectProject(res.item);
+      toast("Carpeta agregada: " + res.item.name);
+    } catch (err) { toast("Error: " + err.message); }
+  };
+
+  document.getElementById("btnRefreshAll").onclick = () => loadProjects(true);
+  document.getElementById("btnCloseApp").onclick = async () => {
+    try { await apiPost("/api/shutdown"); } catch {}
+    window.close();
+    toast("Servidor cerrado. Puedes cerrar esta ventana.");
+  };
+  document.getElementById("btnZoomIn").onclick = () => { cam.zoom = Math.min(3.5, cam.zoom * 1.2); draw(); };
+  document.getElementById("btnZoomOut").onclick = () => { cam.zoom = Math.max(0.18, cam.zoom / 1.2); draw(); };
+  document.getElementById("btnZoomReset").onclick = () => { resetCamera(); draw(); };
+  document.getElementById("btnRelayout").onclick = () => {
+    if (!graphData) return;
+    prepareLayout(graphData.nodes || [], graphData.edges || []);
+    resetCamera();
+    draw();
+  };
+  let searchTimer = null;
+  document.getElementById("searchNode").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      if (selectedProject) loadProjectGraph(selectedProject.path);
+    }, 250);
+  });
+
+  window.addEventListener("resize", resizeCanvas);
+  buildKindChips();
+  resizeCanvas();
+  loadProjects(false);
+})();
+</script>
+</body>
+</html>

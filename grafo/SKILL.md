@@ -33,6 +33,7 @@ py -3 -m grafo audit
 py -3 -m grafo debt [--marker "palabra"]
 py -3 -m grafo restore-rules
 py -3 -m grafo update [--check]
+py -3 -m grafo desktop
 ```
 
 En Windows también sirve `grafo/grafo.cmd` y en macOS/Linux `grafo/grafo.sh`.
