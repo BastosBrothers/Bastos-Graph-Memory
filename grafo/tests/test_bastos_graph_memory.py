@@ -6,18 +6,21 @@ import io
 import json
 import os
 import stat
+import struct
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from contextlib import redirect_stdout
 from pathlib import Path
 
 from grafo import __author__, __project__
 from grafo.cli import main as cli_main
 from grafo.desktop import create_desktop_server, graph_payload, inspect_project, register_project, unregister_project
+from grafo.documents import read_document, read_embedded_metadata
 from grafo.install import BACKUP_FILENAME, install_into, restore_rules
 from grafo.link import _module_candidates
 from grafo.mcp import call_tool
@@ -340,6 +343,130 @@ class BastosGraphMemoryTests(unittest.TestCase):
                 backup = target / BACKUP_FILENAME
                 if backup.exists():
                     os.chmod(backup, stat.S_IREAD | stat.S_IWRITE)
+
+    def _make_minimal_png(self, width: int = 16, height: int = 12) -> bytes:
+        def chunk(ctype: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
+
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+        raw_rows = b"".join(b"\x00" + b"\x00\x00\x00" * width for _ in range(height))
+        idat = zlib.compress(raw_rows)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+    def _make_minimal_jpeg(self, width: int = 24, height: int = 18) -> bytes:
+        sof0 = struct.pack(">BHHB", 8, height, width, 1) + b"\x01\x11\x00"
+        return b"\xff\xd8\xff\xc0" + struct.pack(">H", len(sof0) + 2) + sof0 + b"\xff\xd9"
+
+    def _make_minimal_docx(self, path: Path, title: str, text: str) -> None:
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr(
+                "docProps/core.xml",
+                f'<?xml version="1.0" encoding="UTF-8"?>'
+                f'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+                f'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                f"<dc:title>{title}</dc:title><dc:creator>BastosBrothers.sa</dc:creator></cp:coreProperties>",
+            )
+            zf.writestr(
+                "word/document.xml",
+                f'<?xml version="1.0" encoding="UTF-8"?>'
+                f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                f"<w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>",
+            )
+
+    def test_document_reader_ignores_excel_embeds_png_jpeg_and_caches_docx_pdf(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # 1. Excel y archivos complejos se ignoran completamente
+            excel = root / "finanzas.xlsx"
+            excel.write_bytes(b"PK\x03\x04fake-excel")
+            res_xlsx = read_document(root, "finanzas.xlsx")
+            self.assertEqual(res_xlsx["status"], "ignored")
+            self.assertTrue(res_xlsx["ignored"])
+            self.assertFalse(res_xlsx["needs_full_read"])
+            self.assertEqual(res_xlsx["tokens_used"], 0)
+
+            # 2. PNG: extrae dimensiones, embebe BGM_Metadata y en la 2a lectura no reanaliza
+            png = root / "diagrama.png"
+            png.write_bytes(self._make_minimal_png(32, 20))
+            first_png = read_document(root, "diagrama.png", embed=True)
+            self.assertEqual(first_png["source"], "analyzed")
+            self.assertFalse(first_png["reused"])
+            self.assertTrue(first_png["embedded"])
+            self.assertEqual(first_png["dimensions"], "PNG 32x20")
+            self.assertIsNotNone(read_embedded_metadata(png))
+
+            second_png = read_document(root, "diagrama.png", embed=True)
+            self.assertEqual(second_png["source"], "embedded_metadata")
+            self.assertTrue(second_png["reused"])
+            self.assertEqual(second_png["dimensions"], "PNG 32x20")
+
+            # 3. JPEG: extrae dimensiones, embebe segmento COM y reutiliza metadata sin releer
+            jpg = root / "foto.jpg"
+            jpg.write_bytes(self._make_minimal_jpeg(40, 30))
+            first_jpg = read_document(root, "foto.jpg", embed=True)
+            self.assertTrue(first_jpg["embedded"])
+            self.assertEqual(first_jpg["dimensions"], "JPEG 40x30")
+            second_jpg = read_document(root, "foto.jpg", embed=True)
+            self.assertEqual(second_jpg["source"], "embedded_metadata")
+            self.assertTrue(second_jpg["reused"])
+
+            # 4. DOCX: extrae texto y metadatos con stdlib (needs_full_read=False) y cachea por hash
+            docx = root / "especificacion.docx"
+            self._make_minimal_docx(
+                docx,
+                "Manual Bastos Graph Memory",
+                "Arquitectura local de Bastos Graph Memory para ahorrar tokens sin leer binarios.",
+            )
+            first_docx = read_document(root, "especificacion.docx", embed=True)
+            self.assertEqual(first_docx["title"], "Manual Bastos Graph Memory")
+            self.assertFalse(first_docx["needs_full_read"])
+            self.assertIn("ahorrar tokens", first_docx["summary"])
+            second_docx = read_document(root, "especificacion.docx", embed=True)
+            self.assertEqual(second_docx["source"], "cache")
+            self.assertTrue(second_docx["reused"])
+
+            # 5. PDF con texto legible vs PDF sin texto (escaneado -> needs_full_read=True)
+            pdf_ok = root / "guia.pdf"
+            pdf_ok.write_bytes(
+                b"%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n"
+                b"2 0 obj << /Title (Guia Oficial) >> endobj\n"
+                b"3 0 obj << >> stream\nBT (Documento oficial de Bastos Graph Memory con contexto completo para evitar gasto de tokens.) Tj ET\nendstream endobj\n%%EOF\n"
+            )
+            res_pdf_ok = read_document(root, "guia.pdf", embed=True)
+            self.assertFalse(res_pdf_ok["needs_full_read"])
+            self.assertIn("Documento oficial de Bastos Graph Memory", res_pdf_ok["summary"])
+
+            pdf_scan = root / "escaneado.pdf"
+            pdf_scan.write_bytes(b"%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF\n")
+            res_pdf_scan = read_document(root, "escaneado.pdf", embed=True)
+            self.assertTrue(res_pdf_scan["needs_full_read"])
+
+            # 6. El grafo ignora Excel durante refresh e indexa DOCX con metadata
+            refresh(root, semantic=False, force=True)
+            graph = load_graph(root)
+            indexed_paths = {n.get("path") for n in graph["nodes"]}
+            self.assertNotIn("finanzas.xlsx", indexed_paths)
+            self.assertIn("especificacion.docx", indexed_paths)
+
+            # 7. CLI `read` y MCP `read_doc`
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli_main(["--root", str(root), "read", "diagrama.png"])
+            self.assertEqual(rc, 0)
+            cli_data = json.loads(buf.getvalue())
+            self.assertEqual(cli_data["source"], "embedded_metadata")
+
+            prev_env = os.environ.get("GRAFO_ROOT")
+            os.environ["GRAFO_ROOT"] = str(root)
+            try:
+                mcp_res = call_tool("read_doc", {"path": "finanzas.xlsx"})
+                self.assertTrue(mcp_res["ignored"])
+            finally:
+                if prev_env is None:
+                    os.environ.pop("GRAFO_ROOT", None)
+                else:
+                    os.environ["GRAFO_ROOT"] = prev_env
 
 
 if __name__ == "__main__":

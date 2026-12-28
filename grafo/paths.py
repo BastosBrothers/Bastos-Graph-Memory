@@ -42,6 +42,10 @@ def semantic_dir(root: Path) -> Path:
     return out_dir(root) / "semantic"
 
 
+def docmeta_dir(root: Path) -> Path:
+    return out_dir(root) / "docmeta"
+
+
 def mode_path(root: Path) -> Path:
     return out_dir(root) / "mode.json"
 

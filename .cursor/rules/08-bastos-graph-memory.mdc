@@ -8,4 +8,4 @@ alwaysApply: true
 
 Antes de explorar el proyecto, consulta **Bastos Graph Memory** con `py -3 -m grafo query`, `path`, `impact` o `status` (o las herramientas MCP). Sigue `grafo/SKILL.md`.
 
-El grafo orienta y se refresca solo si cambió el hash de un archivo, incluso sin commit. Para editar, citar una línea o un literal, ver un PDF, una imagen o un video, o cuando `semantic` esté pendiente, relee el archivo original. Esa lectura sigue permitida.
+El grafo orienta y se refresca solo si cambió el hash de un archivo, incluso sin commit. Para PDF, documentos e imágenes ejecuta primero `py -3 -m grafo read "<archivo>"` (o MCP `read_doc`, 0 tokens): reutiliza o embebe metadata, ignora Excel/archivos complejos y solo abre el PDF o imagen original si `needs_full_read` es `true` o detectas falta de contexto. Para editar o citar código fuente, relee siempre el original.

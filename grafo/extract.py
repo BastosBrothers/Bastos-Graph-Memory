@@ -106,7 +106,7 @@ def _resolve_local(root: Path, current_rel: str, spec: str) -> str | None:
 
 def extract_file(root: Path, rel: str, kind: str) -> tuple[list[Node], list[Edge]]:
     path = root / rel
-    if kind in {"pdf", "image", "video", "audio"}:
+    if kind in {"pdf", "image", "video", "audio", "doc"}:
         return extract_media(root, rel, kind)
     text = read_text(path)
     suffix = path.suffix.lower()

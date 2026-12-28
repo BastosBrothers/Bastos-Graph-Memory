@@ -8,7 +8,7 @@ from typing import Any
 
 from grafo.paths import graph_path, manifest_path, out_dir
 
-GRAPH_VERSION = 4
+GRAPH_VERSION = 5
 
 
 def empty_graph() -> dict[str, Any]:

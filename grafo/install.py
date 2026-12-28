@@ -22,7 +22,9 @@ GOV_MARKER = "## Bastos Graph Memory — Gobernanza obligatoria (BastosBrothers.
 GRAFO_SECTION = (
     f"{GRAFO_MARKER}\n"
     "Antes de explorar el proyecto, consulta el grafo con `py -3 -m grafo` (o `python3 -m grafo` / herramientas MCP de `Bastos Graph Memory`) "
-    "y sigue `grafo/SKILL.md`. El grafo orienta. Si vas a editar o citar un archivo, o a ver un PDF, una imagen o un video, relee el original.\n"
+    "y sigue `grafo/SKILL.md`. Para PDF, documentos (DOCX/PPTX/ODT/RTF) e imágenes, ejecuta primero `py -3 -m grafo read \"<archivo>\"` "
+    "(o MCP `read_doc`, 0 tokens): si ya tiene metadata no lo relee, ignora archivos complejos como Excel y solo debes abrir el PDF/imagen original "
+    "si `needs_full_read` es `true` o detectas que falta contexto. Para editar o citar código fuente, relee siempre el original.\n"
 )
 
 MODO_SECTION = (
@@ -64,8 +66,8 @@ CURSOR_RULES_CONTENT: dict[str, str] = {
         "# Bastos Graph Memory — Grafo local (BastosBrothers.sa)\n\n"
         "Antes de explorar el proyecto, consulta **Bastos Graph Memory** con `py -3 -m grafo query`, `path`, `impact` o `status` "
         "(o las herramientas MCP). Sigue `grafo/SKILL.md`.\n\n"
-        "El grafo orienta y se refresca solo si cambió el hash de un archivo, incluso sin commit. Para editar, citar una línea o un literal, "
-        "ver un PDF, una imagen o un video, o cuando `semantic` esté pendiente, relee el archivo original. Esa lectura sigue permitida.\n"
+        "El grafo orienta y se refresca solo si cambió el hash de un archivo, incluso sin commit. Para PDF, documentos e imágenes ejecuta primero "
+        "`py -3 -m grafo read \"<archivo>\"` (o MCP `read_doc`, 0 tokens): reutiliza o embebe metadata, ignora Excel/archivos complejos y solo abre el PDF o imagen original si `needs_full_read` es `true` o detectas falta de contexto. Para editar o citar código fuente, relee siempre el original.\n"
     ),
     "10-bastos-graph-memory-modo.mdc": (
         "---\n"

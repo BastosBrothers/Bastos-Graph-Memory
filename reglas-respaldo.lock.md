@@ -10,7 +10,7 @@ Aplica a `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.windsurfrules` y `.github/copi
 
 ```markdown
 ## Bastos Graph Memory — BastosBrothers.sa (instrucción común)
-Antes de explorar el proyecto, consulta el grafo con `py -3 -m grafo` (o `python3 -m grafo` / herramientas MCP de `Bastos Graph Memory`) y sigue `grafo/SKILL.md`. El grafo orienta. Si vas a editar o citar un archivo, o a ver un PDF, una imagen o un video, relee el original.
+Antes de explorar el proyecto, consulta el grafo con `py -3 -m grafo` (o `python3 -m grafo` / herramientas MCP de `Bastos Graph Memory`) y sigue `grafo/SKILL.md`. Para PDF, documentos (DOCX/PPTX/ODT/RTF) e imágenes, ejecuta primero `py -3 -m grafo read "<archivo>"` (o MCP `read_doc`, 0 tokens): si ya tiene metadata no lo relee, ignora archivos complejos como Excel y solo debes abrir el PDF/imagen original si `needs_full_read` es `true` o detectas que falta contexto. Para editar o citar código fuente, relee siempre el original.
 
 ## Bastos Graph Memory — Cambio mínimo completo (BastosBrothers.sa)
 Antes de escribir o modificar código, ejecuta `py -3 -m grafo check "<tarea>"` (o la herramienta MCP `check` de `Bastos Graph Memory`) y sigue `grafo/guides/SKILL.md`: reutiliza primero lo que ya existe en el grafo, aplica el cambio mínimo completo sin recortar seguridad, validación, manejo de errores ni accesibilidad, deja un test pequeño para lógica arriesgada y marca los atajos deliberados con `shortcut: <límite>, <cuándo mejorar>`. Para revisar cambios, auditar el repo o listar atajos usa `review`, `audit` y `debt`.
@@ -36,7 +36,7 @@ alwaysApply: true
 
 Antes de explorar el proyecto, consulta **Bastos Graph Memory** con `py -3 -m grafo query`, `path`, `impact` o `status` (o las herramientas MCP). Sigue `grafo/SKILL.md`.
 
-El grafo orienta y se refresca solo si cambió el hash de un archivo, incluso sin commit. Para editar, citar una línea o un literal, ver un PDF, una imagen o un video, o cuando `semantic` esté pendiente, relee el archivo original. Esa lectura sigue permitida.
+El grafo orienta y se refresca solo si cambió el hash de un archivo, incluso sin commit. Para PDF, documentos e imágenes ejecuta primero `py -3 -m grafo read "<archivo>"` (o MCP `read_doc`, 0 tokens): reutiliza o embebe metadata, ignora Excel/archivos complejos y solo abre el PDF o imagen original si `needs_full_read` es `true` o detectas falta de contexto. Para editar o citar código fuente, relee siempre el original.
 ```
 
 ### `.cursor/rules/10-bastos-graph-memory-modo.mdc`

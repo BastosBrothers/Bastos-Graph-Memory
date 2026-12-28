@@ -34,6 +34,7 @@ py -3 -m grafo audit
 py -3 -m grafo debt [--marker palabra]
 py -3 -m grafo restore-rules
 py -3 -m grafo update [--check]
+py -3 -m grafo read "archivo" [--no-embed] [--force]
 py -3 -m grafo install /ruta/al/proyecto
 py -3 -m grafo desktop [--port 8765]
 py -3 -m grafo mcp
@@ -51,6 +52,15 @@ Antes de cada consulta, **Bastos Graph Memory** compara hashes SHA-256 y reindex
 - `grafo/guides/DEBT.md`: registro automático de comentarios `shortcut: <límite>, <cuándo mejorar>` (`debt`).
 
 El nivel activo se guarda en `grafo/out/mode.json` (fuera de Git) y admite la variable de entorno `BGM_DEFAULT_MODE`.
+
+## Lector local de documentos e imágenes (0 tokens)
+
+`py -3 -m grafo read <archivo>` (y herramienta MCP `read_doc`) analiza PDF, DOCX, PPTX, ODT, ODP, RTF e imágenes localmente en Python sin gastar tokens:
+
+- **Ignora archivos complejos** como Excel (`.xlsx`, `.xls`, `.xlsm`, `.xlsb`, `.ods`, `.numbers`), bases de datos y binarios complejos.
+- **No relee si ya tiene metadata:** lee primero metadata embebida (`BGM_Metadata` en PNG/JPEG/PDF) y caché por SHA-256 (`grafo/out/docmeta/`).
+- **Embebe metadata sin pérdida** en PNG (chunk `tEXt`), JPEG (segmento `COM`) y PDF (`/BGM_Metadata` si `pypdf` está instalado).
+- Devuelve `needs_full_read` para que la IA solo abra el documento original si falta contexto (por ejemplo páginas escaneadas o imágenes sin OCR).
 
 ## App de escritorio (`desktop`)
 

@@ -7,6 +7,7 @@ import sys
 from typing import Any
 
 from grafo.analysis import architecture, calls, change_impact, dead_code, outline, routes, schema, snippet
+from grafo.documents import read_document
 from grafo.install import restore_rules
 from grafo.paths import find_root
 from grafo.policy import audit_context, check_task, debt_ledger, execution_mode, review_context
@@ -68,6 +69,19 @@ TOOLS = [
     {"name": "audit", "description": "Mapa completo de Bastos Graph Memory: arquitectura, rutas, código muerto, deuda, duplicados y funciones largas"},
     {"name": "restore_rules", "description": "Verifica y repone cualquier regla faltante o borrada de Bastos Graph Memory desde el respaldo oficial"},
     {"name": "update_check", "description": "Consulta si hay una nueva versión de Bastos Graph Memory en el repositorio oficial (solo lectura)"},
+    {
+        "name": "read_doc",
+        "description": "Lector local en Python (0 tokens) para PDF, DOCX, PPTX, ODT, RTF e imágenes: reutiliza o embebe metadata, ignora Excel/archivos complejos e indica needs_full_read",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "embed": {"type": "boolean"},
+                "force": {"type": "boolean"},
+            },
+            "required": ["path"],
+        },
+    },
 ]
 
 
@@ -85,6 +99,13 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return restore_rules(find_root())
     if name == "update_check":
         return run_update(find_root(), check_only=True)
+    if name == "read_doc":
+        return read_document(
+            find_root(),
+            str(arguments.get("path") or ""),
+            embed=bool(arguments.get("embed", True)),
+            force=bool(arguments.get("force", False)),
+        )
     root, freshness, graph = _fresh_graph()
     if name == "status":
         manifest = load_manifest(root)

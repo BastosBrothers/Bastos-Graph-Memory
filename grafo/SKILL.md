@@ -33,6 +33,7 @@ py -3 -m grafo audit
 py -3 -m grafo debt [--marker "palabra"]
 py -3 -m grafo restore-rules
 py -3 -m grafo update [--check]
+py -3 -m grafo read "ruta/documento-o-imagen" [--no-embed]
 py -3 -m grafo desktop
 ```
 
@@ -48,6 +49,19 @@ Antes de escribir o modificar código, ejecuta `py -3 -m grafo check` (o la herr
 - documenta atajos deliberados con `shortcut: <límite>, <cuándo mejorar>` para que `grafo debt` los rastree.
 
 Guías dedicadas: `grafo/guides/REVIEW.md`, `grafo/guides/AUDIT.md` y `grafo/guides/DEBT.md`.
+
+## Lector local de documentos e imágenes (0 tokens)
+
+Antes de abrir un PDF, DOCX, PPTX, ODT, RTF o imagen con herramientas que gastan tokens:
+
+```text
+py -3 -m grafo read "ruta/al/archivo.pdf" --text
+```
+
+- Si el archivo **ya tiene metadata embebida** (o caché local por SHA-256), la devuelve al instante sin releer ni reanalizar el documento.
+- Si no tiene metadata, la extrae localmente en Python (0 tokens), la embebe en la metadata del archivo cuando es seguro (PNG, JPEG y PDF con `pypdf`) y la guarda en `grafo/out/docmeta/`.
+- **Ignora archivos complejos** como hojas de cálculo de Excel (`.xlsx`, `.xls`, `.xlsm`, `.xlsb`, `.ods`, `.numbers`) y bases de datos/binarios complejos.
+- Solo abre el PDF o imagen original si `needs_full_read: true` o detectas que falta contexto visual/escaneado.
 
 ## Cuándo releer el original
 

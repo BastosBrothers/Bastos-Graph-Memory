@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from grafo.documents import DOC_EXT, IGNORED_COMPLEX_EXT
 from grafo.hashes import file_sha256
 from grafo.ignore import is_ignored, load_patterns
 from grafo.paths import posix_rel
@@ -58,7 +59,7 @@ SKIP_EXT = {
     ".map",
     ".bin",
     ".wasm",
-}
+} | IGNORED_COMPLEX_EXT
 
 
 def classify(path: Path) -> str | None:
@@ -67,6 +68,8 @@ def classify(path: Path) -> str | None:
         return None
     if ext in PDF_EXT:
         return "pdf"
+    if ext in DOC_EXT:
+        return "doc"
     if ext in IMAGE_EXT:
         return "image"
     if ext in VIDEO_EXT:

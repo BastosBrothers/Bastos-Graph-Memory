@@ -10,6 +10,7 @@ from typing import Any
 
 from grafo.analysis import architecture, calls, change_impact, dead_code, outline, routes, schema, snippet
 from grafo.desktop import launch_desktop
+from grafo.documents import read_document
 from grafo.install import install_into, restore_rules
 from grafo.mcp import serve
 from grafo.paths import find_root
@@ -88,6 +89,28 @@ def _as_text(data: dict[str, Any]) -> str:
         ]
         if data.get("latest_message"):
             lines.append(f"latest_message: {data.get('latest_message')}")
+    elif data.get("command") == "read":
+        lines = [
+            f"project: {data.get('project')} ({data.get('vendor')})",
+            f"path: {data.get('path')} | status: {data.get('status')} | source: {data.get('source')} | reused: {data.get('reused')} | tokens: 0",
+        ]
+        if data.get("ignored"):
+            lines.append(f"reason: {data.get('reason')}")
+        else:
+            lines.append(
+                f"kind: {data.get('kind')} | embedded: {data.get('embedded')} | needs_full_read: {data.get('needs_full_read')}"
+            )
+            if data.get("dimensions"):
+                lines.append(f"dimensions: {data.get('dimensions')}")
+            if data.get("pages") is not None:
+                lines.append(f"pages: {data.get('pages')}")
+            if data.get("keywords"):
+                lines.append("keywords: " + ", ".join(data["keywords"]))
+            if data.get("context_reason"):
+                lines.append(f"context_reason: {data.get('context_reason')}")
+            if data.get("summary"):
+                lines.append("--- resumen ---")
+                lines.append(str(data.get("summary")))
     elif data.get("command") == "check":
         lines.append(f"mode: {data.get('mode')} | task: {data.get('task')}")
         reusable = data.get("reusable") or []
@@ -240,6 +263,10 @@ def build_parser() -> argparse.ArgumentParser:
     desk_cmd = sub.add_parser("desktop", help="Abre la app de escritorio local para visualizar grafos y gestionar proyectos", parents=[shared])
     desk_cmd.add_argument("--port", type=int, default=0, help="Puerto local en 127.0.0.1 (0 elige uno libre)")
     desk_cmd.add_argument("--no-open", action="store_true", help="Inicia el servidor local sin abrir la ventana")
+    read_cmd = sub.add_parser("read", help="Lee un documento o imagen localmente en Python (0 tokens) reutilizando o embebiendo metadata", parents=[shared])
+    read_cmd.add_argument("file", help="Ruta al documento (PDF, DOCX, PPTX, ODT, RTF) o imagen")
+    read_cmd.add_argument("--no-embed", action="store_true", help="No escribir metadata embebida dentro del archivo; usar solo caché local")
+    read_cmd.add_argument("--force", action="store_true", help="Forzar reanálisis ignorando metadata/caché previa")
     sub.add_parser("mcp", help="Servidor MCP por stdin/stdout", parents=[shared])
     return parser
 
@@ -261,6 +288,16 @@ def main(argv: list[str] | None = None) -> int:
             return serve()
         if args.command == "desktop":
             return launch_desktop(root, port=args.port, open_window=not args.no_open)
+        if args.command == "read":
+            report = read_document(
+                root,
+                args.file,
+                embed=not args.no_embed,
+                force=args.force,
+            )
+            report["command"] = "read"
+            _print(report, args.text)
+            return 0
         if args.command == "mode":
             report = execution_mode(root, level=args.level)
             report["command"] = "mode"

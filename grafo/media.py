@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from grafo.documents import read_document
+
 Node = dict[str, Any]
 Edge = dict[str, Any]
 TEXT_LIMIT = 12_000
@@ -21,11 +23,33 @@ def clip(text: str, limit: int = TEXT_LIMIT) -> str:
 
 
 def extract_media(root: Path, rel: str, kind: str) -> tuple[list[Node], list[Edge]]:
-    if kind == "pdf":
-        return _extract_pdf(root, rel)
-    if kind == "image":
-        return _extract_image(root, rel)
+    if kind in {"pdf", "image", "doc"}:
+        return _extract_document(root, rel, kind)
     return _extract_av(root, rel, kind)
+
+
+def _extract_document(root: Path, rel: str, kind: str) -> tuple[list[Node], list[Edge]]:
+    path = root / rel
+    info = read_document(root, rel, embed=False)
+    if info.get("ignored"):
+        return [], []
+    text = str(info.get("text") or info.get("summary") or "")
+    needs_full = bool(info.get("needs_full_read"))
+    node = _file_node(
+        rel,
+        kind,
+        str(info.get("title") or path.name),
+        text,
+        pages=info.get("pages"),
+        dimensions=info.get("dimensions") or "",
+        keywords=info.get("keywords") or [],
+        needs_full_read=needs_full,
+        context_reason=str(info.get("context_reason") or ""),
+        metadata_source=str(info.get("source") or "analyzed"),
+        extract_status="ok",
+        semantic="skipped" if not needs_full else "pending",
+    )
+    return [node], []
 
 
 def _file_node(rel: str, kind: str, label: str, text: str, **extra: Any) -> Node:
@@ -45,85 +69,6 @@ def _file_node(rel: str, kind: str, label: str, text: str, **extra: Any) -> Node
 
 def _contains(parent: str, child: str, rel: str) -> Edge:
     return {"source": parent, "target": child, "rel": "contains", "origin": "EXTRACTED", "path": rel}
-
-
-def _extract_pdf(root: Path, rel: str) -> tuple[list[Node], list[Edge]]:
-    path = root / rel
-    nodes: list[Node] = []
-    edges: list[Edge] = []
-    pages_text: list[str] = []
-    try:
-        import logging
-        from pypdf import PdfReader
-
-        logging.getLogger("pypdf").setLevel(logging.ERROR)
-    except ImportError:
-        nodes.append(
-            _file_node(
-                rel,
-                "pdf",
-                path.name,
-                "",
-                extract_status="missing-pypdf",
-                semantic="pending",
-            )
-        )
-        return nodes, edges
-
-    reader = PdfReader(str(path), strict=False)
-    file_id = f"file:{rel}"
-    for index, page in enumerate(reader.pages, start=1):
-        try:
-            text = page.extract_text() or ""
-        except Exception:
-            text = ""
-        scanned = not text.strip()
-        page_id = f"pdfpage:{rel}:{index}"
-        nodes.append(
-            {
-                "id": page_id,
-                "kind": "pdf_page",
-                "label": f"{path.name} p.{index}",
-                "path": rel,
-                "page": index,
-                "line": index,
-                "text": clip(text) if text.strip() else "",
-                "scanned": scanned,
-                "semantic": "pending",
-            }
-        )
-        edges.append(_contains(file_id, page_id, rel))
-        if text.strip():
-            pages_text.append(f"[p.{index}] {text.strip()}")
-        elif scanned:
-            pages_text.append(f"[p.{index}] página sin texto, tratar como imagen escaneada")
-    summary = "\n\n".join(pages_text)
-    nodes.insert(
-        0,
-        _file_node(rel, "pdf", path.name, summary, pages=len(reader.pages), extract_status="ok"),
-    )
-    return nodes, edges
-
-
-def _extract_image(root: Path, rel: str) -> tuple[list[Node], list[Edge]]:
-    path = root / rel
-    meta = ""
-    try:
-        from PIL import Image
-
-        with Image.open(path) as image:
-            meta = f"{image.format or path.suffix} {image.width}x{image.height} {image.mode}"
-    except Exception as exc:
-        meta = f"imagen sin metadatos legibles: {exc}"
-    node = _file_node(
-        rel,
-        "image",
-        path.name,
-        meta,
-        extract_status="ok",
-        vision="pending",
-    )
-    return [node], []
 
 
 def _extract_av(root: Path, rel: str, kind: str) -> tuple[list[Node], list[Edge]]:
