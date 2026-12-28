@@ -12,10 +12,12 @@ from typing import Any
 
 from grafo.analysis import architecture, calls, change_impact, dead_code, routes
 from grafo.extract import DOC_SUFFIXES, read_text
+from grafo.memory import recall
 from grafo.paths import mode_path, posix_rel
 from grafo.query import impact, query_graph
 from grafo.scan import classify, iter_files
 from grafo.store import ensure_out_dir, save_json
+from grafo.workflow import flow_status
 
 PROJECT_NAME = "Bastos Graph Memory"
 VENDOR = "BastosBrothers.sa"
@@ -93,9 +95,13 @@ def execution_mode(root: Path, level: str | None = None) -> dict[str, Any]:
         "commands": [
             "mode [lite|full|ultra|off]",
             "check <tarea> [--target <simbolo>]",
+            "remember / recall / forget",
+            "flow status|start|freeze|complete|reset",
+            "read <archivo>",
             "review [--file <ruta>...]",
             "audit",
             "debt [--marker <palabra>]",
+            "doctor",
             "restore-rules",
         ],
     }
@@ -231,6 +237,12 @@ def check_task(
 
     sorted_touched = sorted(touched_files)
     active_shortcuts = _shortcuts_in_graph(graph, paths=touched_files) if touched_files else []
+    mem_hits = recall(root, task, limit=3).get("matches") or []
+    related_memories = [
+        {"id": m.get("id"), "kind": m.get("kind"), "title": m.get("title"), "decision": m.get("decision")}
+        for m in mem_hits
+    ]
+    wf = flow_status(root)
     return {
         "project": PROJECT_NAME,
         "vendor": VENDOR,
@@ -240,6 +252,13 @@ def check_task(
         "task": task,
         "target": target,
         "reusable": reusable,
+        "related_memories": related_memories,
+        "workflow": {
+            "state": wf.get("state"),
+            "risk": wf.get("risk"),
+            "next_valid": wf.get("next_valid"),
+            "candidate_intact": wf.get("candidate_intact"),
+        },
         "scope": {
             "callers_total": len(callers_list),
             "callers": callers_list[:20],

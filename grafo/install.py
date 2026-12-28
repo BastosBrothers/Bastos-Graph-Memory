@@ -11,6 +11,7 @@ from typing import Any
 
 from grafo.paths import PACKAGE_DIR
 from grafo.refresh import refresh
+from grafo.security import merge_claude_denylist, snapshot_files
 
 PROJECT_NAME = "Bastos Graph Memory"
 VENDOR = "BastosBrothers.sa"
@@ -30,9 +31,10 @@ GRAFO_SECTION = (
 MODO_SECTION = (
     f"{MODO_MARKER}\n"
     "Antes de escribir o modificar código, ejecuta `py -3 -m grafo check \"<tarea>\"` (o la herramienta MCP `check` de `Bastos Graph Memory`) "
-    "y sigue `grafo/guides/SKILL.md`: reutiliza primero lo que ya existe en el grafo, aplica el cambio mínimo completo sin recortar "
-    "seguridad, validación, manejo de errores ni accesibilidad, deja un test pequeño para lógica arriesgada y marca los atajos deliberados "
-    "con `shortcut: <límite>, <cuándo mejorar>`. Para revisar cambios, auditar el repo o listar atajos usa `review`, `audit` y `debt`.\n"
+    "y sigue `grafo/guides/SKILL.md` y `grafo/guides/WORKFLOW.md`: reutiliza lo que existe en el grafo, recuerda decisiones previas con `remember`/`recall`, "
+    "trabaja inline por defecto sin lanzar subagentes innecesarios, aplica el cambio mínimo completo con TDD cuando exista test ejecutable sin recortar seguridad, "
+    "validación, manejo de errores ni accesibilidad, bloquea secretos (`.env`, `~/.ssh`, llaves) y marca atajos con `shortcut: <límite>, <cuándo mejorar>`. "
+    "Usa `flow`, `review`, `audit`, `debt` y `doctor` según corresponda.\n"
 )
 
 GOV_SECTION = (
@@ -54,6 +56,12 @@ AGENT_FILES = (
     "GEMINI.md",
     ".windsurfrules",
     ".github/copilot-instructions.md",
+)
+
+EXTRA_AGENT_RULES = (
+    ".clinerules/bastos-graph-memory.md",
+    ".kiro/steering/bastos-graph-memory.md",
+    ".trae/rules/bastos-graph-memory.md",
 )
 
 CURSOR_RULES_CONTENT: dict[str, str] = {
@@ -263,6 +271,14 @@ def restore_rules(root: Path) -> dict[str, Any]:
         if _ensure_agent_file(target / rel):
             restored.append(rel)
 
+    for rel in EXTRA_AGENT_RULES:
+        if _ensure_agent_file(target / rel):
+            restored.append(rel)
+
+    deny_warnings: list[str] = []
+    if merge_claude_denylist(target, deny_warnings):
+        restored.append(".claude/settings.json")
+
     backup_restored = write_readonly_backup(target, force=False)
     if backup_restored:
         restored.append(BACKUP_FILENAME)
@@ -292,6 +308,18 @@ def install_into(
 
     pkg_src = PACKAGE_DIR if PACKAGE_DIR.is_dir() else src / "grafo"
     pkg_dst = dst / "grafo"
+    snapshot = snapshot_files(
+        dst,
+        [
+            *AGENT_FILES,
+            *EXTRA_AGENT_RULES,
+            ".mcp.json",
+            ".cursor/mcp.json",
+            ".vscode/mcp.json",
+            ".claude/settings.json",
+            ".gitignore",
+        ],
+    )
     shutil.copytree(
         pkg_src,
         pkg_dst,
@@ -309,7 +337,7 @@ def install_into(
             rules_installed.append(f".cursor/rules/{name}")
 
     agent_files_updated: list[str] = []
-    for rel in AGENT_FILES:
+    for rel in (*AGENT_FILES, *EXTRA_AGENT_RULES):
         if _ensure_agent_file(dst / rel):
             agent_files_updated.append(rel)
 
@@ -318,6 +346,8 @@ def install_into(
     command, args = _mcp_command()
     warnings: list[str] = []
     mcp_files_updated: list[str] = []
+    if merge_claude_denylist(dst, warnings):
+        mcp_files_updated.append(".claude/settings.json")
     std_entry = {"command": command, "args": args}
     vscode_entry = {"type": "stdio", "command": command, "args": args}
     for rel, root_key, entry in (
@@ -349,6 +379,7 @@ def install_into(
         "vendor": VENDOR,
         "installed_to": str(dst),
         "copied_grafo": True,
+        "snapshot": snapshot,
         "rules_installed": rules_installed,
         "agent_files_updated": agent_files_updated,
         "backup_updated": backup_updated,

@@ -1,0 +1,28 @@
+name: Bastos Graph Memory — CI Multiplataforma (BastosBrothers.sa)
+
+on:
+  push:
+    branches: ["main", "In-Desktop"]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ejecutar pruebas unitarias de Bastos Graph Memory
+        run: python -m unittest discover -s grafo/tests -v
+
+      - name: Verificar salud del proyecto (doctor)
+        run: python -m grafo doctor --text

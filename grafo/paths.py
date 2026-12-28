@@ -46,6 +46,18 @@ def docmeta_dir(root: Path) -> Path:
     return out_dir(root) / "docmeta"
 
 
+def memory_path(root: Path) -> Path:
+    return out_dir(root) / "memory.json"
+
+
+def workflow_path(root: Path) -> Path:
+    return out_dir(root) / "workflow.json"
+
+
+def backups_dir(root: Path) -> Path:
+    return out_dir(root) / "backups"
+
+
 def mode_path(root: Path) -> Path:
     return out_dir(root) / "mode.json"
 

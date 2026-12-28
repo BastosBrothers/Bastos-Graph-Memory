@@ -18,6 +18,7 @@ from typing import Any
 from grafo import __author__, __project__, __version__
 from grafo.hashes import file_sha256
 from grafo.paths import docmeta_dir
+from grafo.security import sensitive_reason
 from grafo.store import ensure_out_dir, save_json
 
 TEXT_LIMIT = 12_000
@@ -742,6 +743,21 @@ def read_document(
         raise ValueError(f"Archivo no encontrado: {rel_or_path}")
 
     ext = path.suffix.lower()
+    sec_reason = sensitive_reason(path)
+    if sec_reason:
+        return {
+            "project": __project__,
+            "vendor": __author__,
+            "path": rel,
+            "status": "blocked",
+            "blocked": True,
+            "ignored": True,
+            "reused": False,
+            "source": "security_denylist",
+            "tokens_used": 0,
+            "needs_full_read": False,
+            "reason": f"Bloqueado por seguridad: {sec_reason}.",
+        }
     if is_ignored_complex(path):
         return {
             "project": __project__,

@@ -7,14 +7,17 @@ import sys
 from typing import Any
 
 from grafo.analysis import architecture, calls, change_impact, dead_code, outline, routes, schema, snippet
+from grafo.doctor import run_doctor
 from grafo.documents import read_document
 from grafo.install import restore_rules
+from grafo.memory import forget, recall, remember
 from grafo.paths import find_root
 from grafo.policy import audit_context, check_task, debt_ledger, execution_mode, review_context
 from grafo.query import impact, path_between, query_graph
 from grafo.refresh import ensure_fresh, refresh
 from grafo.store import load_graph, load_manifest
 from grafo.updater import run_update
+from grafo.workflow import flow_complete, flow_freeze, flow_reset, flow_start, flow_status
 
 TOOLS = [
     {"name": "status", "description": "Estado y frescura del grafo"},
@@ -82,6 +85,57 @@ TOOLS = [
             "required": ["path"],
         },
     },
+    {
+        "name": "remember",
+        "description": "Guarda una decisión o convención compacta entre sesiones (máx. 280 chars) para no re-explicar contexto",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string"},
+                "decision": {"type": "string"},
+                "kind": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "files": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["title", "decision"],
+        },
+    },
+    {
+        "name": "recall",
+        "description": "Recupera decisiones guardadas entre sesiones por palabras clave (máx. 6 por defecto)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}, "kind": {"type": "string"}},
+        },
+    },
+    {
+        "name": "forget",
+        "description": "Elimina una decisión guardada por ID o título",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"identifier": {"type": "string"}},
+            "required": ["identifier"],
+        },
+    },
+    {
+        "name": "flow",
+        "description": "Máquina de estados determinista en disco (status, start, freeze, complete, reset) y profundidad de revisión por riesgo",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["status", "start", "freeze", "complete", "reset"]},
+                "task": {"type": "string"},
+                "risk": {"type": "string", "enum": ["low", "medium", "high"]},
+                "scope": {"type": "string", "enum": ["inline", "large"]},
+                "spec_file": {"type": "string"},
+                "files": {"type": "array", "items": {"type": "string"}},
+                "outcome": {"type": "string", "enum": ["ready", "needs_decision"]},
+                "note": {"type": "string"},
+            },
+            "required": ["action"],
+        },
+    },
+    {"name": "doctor", "description": "Diagnóstico de salud de solo lectura de Bastos Graph Memory (Python, reglas, respaldo, MCP, seguridad)"},
 ]
 
 
@@ -106,6 +160,52 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             embed=bool(arguments.get("embed", True)),
             force=bool(arguments.get("force", False)),
         )
+    if name == "remember":
+        return remember(
+            find_root(),
+            str(arguments.get("title") or ""),
+            str(arguments.get("decision") or ""),
+            kind=str(arguments.get("kind") or "decision"),
+            tags=[str(x) for x in (arguments.get("tags") or [])] if isinstance(arguments.get("tags"), list) else None,
+            files=[str(x) for x in (arguments.get("files") or [])] if isinstance(arguments.get("files"), list) else None,
+        )
+    if name == "recall":
+        kind = arguments.get("kind")
+        return recall(
+            find_root(),
+            str(arguments.get("query") or ""),
+            limit=int(arguments.get("limit") or 6),
+            kind=None if kind is None else str(kind),
+        )
+    if name == "forget":
+        return forget(find_root(), str(arguments.get("identifier") or ""))
+    if name == "flow":
+        action = str(arguments.get("action") or "status").lower()
+        root = find_root()
+        if action == "status":
+            return flow_status(root)
+        if action == "start":
+            return flow_start(
+                root,
+                str(arguments.get("task") or ""),
+                risk=str(arguments.get("risk") or "low"),
+                scope=str(arguments.get("scope") or "inline"),
+                spec_file=str(arguments.get("spec_file") or ""),
+            )
+        if action == "freeze":
+            raw_files = arguments.get("files")
+            return flow_freeze(root, [str(x) for x in raw_files] if isinstance(raw_files, list) else [])
+        if action == "complete":
+            return flow_complete(
+                root,
+                outcome=str(arguments.get("outcome") or "ready"),
+                note=str(arguments.get("note") or ""),
+            )
+        if action == "reset":
+            return flow_reset(root)
+        raise RuntimeError(f"acción flow desconocida: {action}")
+    if name == "doctor":
+        return run_doctor(find_root())
     root, freshness, graph = _fresh_graph()
     if name == "status":
         manifest = load_manifest(root)

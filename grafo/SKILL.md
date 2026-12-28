@@ -28,9 +28,14 @@ py -3 -m grafo schema
 py -3 -m grafo changes
 py -3 -m grafo mode [lite|full|ultra|off]
 py -3 -m grafo check "tarea" --target "simbolo-o-archivo"
+py -3 -m grafo remember "título" "decisión" [--kind decision] [--file ruta]
+py -3 -m grafo recall "consulta" [--limit 6]
+py -3 -m grafo forget "ID-o-título"
+py -3 -m grafo flow status|start|freeze|complete|reset
 py -3 -m grafo review [--file "archivo"]
 py -3 -m grafo audit
 py -3 -m grafo debt [--marker "palabra"]
+py -3 -m grafo doctor
 py -3 -m grafo restore-rules
 py -3 -m grafo update [--check]
 py -3 -m grafo read "ruta/documento-o-imagen" [--no-embed]
@@ -48,7 +53,7 @@ Antes de escribir o modificar código, ejecuta `py -3 -m grafo check` (o la herr
 - escribe el mínimo código completo sin recortar seguridad, validación, manejo de errores ni accesibilidad;
 - documenta atajos deliberados con `shortcut: <límite>, <cuándo mejorar>` para que `grafo debt` los rastree.
 
-Guías dedicadas: `grafo/guides/REVIEW.md`, `grafo/guides/AUDIT.md` y `grafo/guides/DEBT.md`.
+Guías dedicadas: `grafo/guides/WORKFLOW.md`, `grafo/guides/REVIEW.md`, `grafo/guides/AUDIT.md` y `grafo/guides/DEBT.md`.
 
 ## Lector local de documentos e imágenes (0 tokens)
 

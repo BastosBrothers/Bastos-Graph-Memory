@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from grafo import __author__, __project__, __version__
-from grafo.install import restore_rules, write_readonly_backup
+from grafo.install import AGENT_FILES, EXTRA_AGENT_RULES, restore_rules, write_readonly_backup
+from grafo.security import snapshot_files
 
 DEFAULT_REPO = "BastosBrothers/Bastos-Graph-Memory"
 DEFAULT_BRANCH = "main"
@@ -168,6 +169,10 @@ def apply_archive(
     commit: str = "",
 ) -> dict[str, Any]:
     target = root.resolve()
+    snapshot = snapshot_files(
+        target,
+        [*AGENT_FILES, *EXTRA_AGENT_RULES, ".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".claude/settings.json"],
+    )
     with tempfile.TemporaryDirectory() as tmp:
         extracted_root = _safe_extract_zip(archive_bytes, Path(tmp))
         src_grafo = extracted_root / "grafo"
@@ -210,6 +215,7 @@ def apply_archive(
         "project": __project__,
         "vendor": __author__,
         "updated": True,
+        "snapshot": snapshot,
         "repo": meta["repo"],
         "branch": meta["branch"],
         "commit": commit,

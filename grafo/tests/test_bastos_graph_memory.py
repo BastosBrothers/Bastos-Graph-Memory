@@ -20,14 +20,18 @@ from pathlib import Path
 from grafo import __author__, __project__
 from grafo.cli import main as cli_main
 from grafo.desktop import create_desktop_server, graph_payload, inspect_project, register_project, unregister_project
+from grafo.doctor import run_doctor
 from grafo.documents import read_document, read_embedded_metadata
 from grafo.install import BACKUP_FILENAME, install_into, restore_rules
 from grafo.link import _module_candidates
 from grafo.mcp import call_tool
+from grafo.memory import forget, recall, remember
 from grafo.policy import audit_context, check_task, debt_ledger, execution_mode, review_context
 from grafo.refresh import refresh
+from grafo.security import is_sensitive_path
 from grafo.store import load_graph
 from grafo.updater import apply_archive, read_installed_meta
+from grafo.workflow import flow_complete, flow_freeze, flow_reset, flow_start, flow_status
 
 
 class BastosGraphMemoryTests(unittest.TestCase):
@@ -152,6 +156,105 @@ class BastosGraphMemoryTests(unittest.TestCase):
                     os.environ.pop("GRAFO_ROOT", None)
                 else:
                     os.environ["GRAFO_ROOT"] = prev_env
+
+    def test_persistent_memory_and_check_integration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "auth.py").write_text("def login(u):\n    return bool(u)\n", encoding="utf-8")
+            saved = remember(
+                root,
+                "Autenticación JWT",
+                "Usar tokens cortos de 15m con refresh rotatorio.",
+                kind="architecture",
+                tags=["auth", "jwt"],
+                files=["auth.py"],
+            )
+            self.assertEqual(saved["action"], "saved")
+            self.assertEqual(saved["entry"]["id"], "M001")
+
+            updated = remember(root, "Autenticación JWT", "Usar tokens de 10m con refresh rotatorio.")
+            self.assertEqual(updated["action"], "updated")
+            self.assertEqual(updated["total"], 1)
+
+            rec = recall(root, "jwt auth")
+            self.assertEqual(len(rec["matches"]), 1)
+            self.assertIn("10m", rec["matches"][0]["decision"])
+
+            refresh(root, semantic=False, force=True)
+            chk = check_task(root, load_graph(root), "jwt login", target="login")
+            self.assertEqual(len(chk["related_memories"]), 1)
+            self.assertEqual(chk["related_memories"][0]["id"], "M001")
+
+            fg = forget(root, "M001")
+            self.assertEqual(fg["removed"], 1)
+            self.assertEqual(recall(root)["total"], 0)
+
+    def test_deterministic_workflow_freeze_and_drift_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            f = root / "service.py"
+            f.write_text("def calc(x):\n    return x * 2\n", encoding="utf-8")
+
+            s0 = flow_status(root)
+            self.assertEqual(s0["state"], "Idle")
+
+            s1 = flow_start(root, "Ajustar cálculo", risk="high", scope="inline")
+            self.assertEqual(s1["state"], "Working")
+            self.assertTrue(s1["review_profile"]["independent_verifier"])
+
+            s2 = flow_freeze(root, ["service.py"])
+            self.assertEqual(s2["state"], "Checking")
+            self.assertTrue(s2["candidate_intact"])
+
+            # Modificar archivo tras congelar debe disparar detección de drift
+            f.write_text("def calc(x):\n    return x * 3\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                flow_complete(root, outcome="ready")
+
+            # Recongelar y cerrar en Ready
+            flow_freeze(root, ["service.py"])
+            s3 = flow_complete(root, outcome="ready", note="verificado")
+            self.assertEqual(s3["state"], "Ready")
+            self.assertEqual(flow_reset(root)["state"], "Idle")
+
+    def test_security_denylist_snapshots_and_doctor(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        self.assertTrue(is_sensitive_path(".env"))
+        self.assertTrue(is_sensitive_path(".env.production"))
+        self.assertFalse(is_sensitive_path(".env.example"))
+        self.assertTrue(is_sensitive_path("/home/u/.ssh/id_rsa"))
+        self.assertTrue(is_sensitive_path("certs/private.pem"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".env").write_text("API_KEY=secreto\n", encoding="utf-8")
+            (root / "AGENTS.md").write_text("# Config previa\n", encoding="utf-8")
+            (root / "app.py").write_text("def ok():\n    return True\n", encoding="utf-8")
+
+            blocked = read_document(root, ".env")
+            self.assertEqual(blocked["status"], "blocked")
+            self.assertTrue(blocked["blocked"])
+            self.assertEqual(blocked["tokens_used"], 0)
+
+            inst = install_into(repo_root, root, build_index=True)
+            self.assertIsNotNone(inst["snapshot"])
+            self.assertTrue((root / inst["snapshot"] / "AGENTS.md").is_file())
+            self.assertTrue((root / ".claude" / "settings.json").is_file())
+            self.assertTrue((root / ".clinerules" / "bastos-graph-memory.md").is_file())
+            self.assertTrue((root / ".kiro" / "steering" / "bastos-graph-memory.md").is_file())
+            self.assertTrue((root / ".trae" / "rules" / "bastos-graph-memory.md").is_file())
+
+            # .env nunca debe entrar al grafo
+            indexed = {n.get("path") for n in load_graph(root)["nodes"]}
+            self.assertNotIn(".env", indexed)
+
+            doc = run_doctor(root)
+            self.assertTrue(doc["healthy"])
+            self.assertEqual(doc["issues"], [])
+
+            backup = root / BACKUP_FILENAME
+            if backup.exists():
+                os.chmod(backup, stat.S_IREAD | stat.S_IWRITE)
 
     def test_relative_parent_imports_and_out_gitignore(self) -> None:
         candidates = _module_candidates("../../shared/date", "src/a/b/view.ts")
@@ -467,6 +570,105 @@ class BastosGraphMemoryTests(unittest.TestCase):
                     os.environ.pop("GRAFO_ROOT", None)
                 else:
                     os.environ["GRAFO_ROOT"] = prev_env
+
+    def test_persistent_memory_and_check_integration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "auth.py").write_text("def login(u):\n    return bool(u)\n", encoding="utf-8")
+            saved = remember(
+                root,
+                "Autenticación JWT",
+                "Usar tokens cortos de 15m con refresh rotatorio.",
+                kind="architecture",
+                tags=["auth", "jwt"],
+                files=["auth.py"],
+            )
+            self.assertEqual(saved["action"], "saved")
+            self.assertEqual(saved["entry"]["id"], "M001")
+
+            updated = remember(root, "Autenticación JWT", "Usar tokens de 10m con refresh rotatorio.")
+            self.assertEqual(updated["action"], "updated")
+            self.assertEqual(updated["total"], 1)
+
+            rec = recall(root, "jwt auth")
+            self.assertEqual(len(rec["matches"]), 1)
+            self.assertIn("10m", rec["matches"][0]["decision"])
+
+            refresh(root, semantic=False, force=True)
+            chk = check_task(root, load_graph(root), "jwt login", target="login")
+            self.assertEqual(len(chk["related_memories"]), 1)
+            self.assertEqual(chk["related_memories"][0]["id"], "M001")
+
+            fg = forget(root, "M001")
+            self.assertEqual(fg["removed"], 1)
+            self.assertEqual(recall(root)["total"], 0)
+
+    def test_deterministic_workflow_freeze_and_drift_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            f = root / "service.py"
+            f.write_text("def calc(x):\n    return x * 2\n", encoding="utf-8")
+
+            s0 = flow_status(root)
+            self.assertEqual(s0["state"], "Idle")
+
+            s1 = flow_start(root, "Ajustar cálculo", risk="high", scope="inline")
+            self.assertEqual(s1["state"], "Working")
+            self.assertTrue(s1["review_profile"]["independent_verifier"])
+
+            s2 = flow_freeze(root, ["service.py"])
+            self.assertEqual(s2["state"], "Checking")
+            self.assertTrue(s2["candidate_intact"])
+
+            # Modificar archivo tras congelar debe disparar detección de drift
+            f.write_text("def calc(x):\n    return x * 3\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                flow_complete(root, outcome="ready")
+
+            # Recongelar y cerrar en Ready
+            flow_freeze(root, ["service.py"])
+            s3 = flow_complete(root, outcome="ready", note="verificado")
+            self.assertEqual(s3["state"], "Ready")
+            self.assertEqual(flow_reset(root)["state"], "Idle")
+
+    def test_security_denylist_snapshots_and_doctor(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        self.assertTrue(is_sensitive_path(".env"))
+        self.assertTrue(is_sensitive_path(".env.production"))
+        self.assertFalse(is_sensitive_path(".env.example"))
+        self.assertTrue(is_sensitive_path("/home/u/.ssh/id_rsa"))
+        self.assertTrue(is_sensitive_path("certs/private.pem"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".env").write_text("API_KEY=secreto\n", encoding="utf-8")
+            (root / "AGENTS.md").write_text("# Config previa\n", encoding="utf-8")
+            (root / "app.py").write_text("def ok():\n    return True\n", encoding="utf-8")
+
+            blocked = read_document(root, ".env")
+            self.assertEqual(blocked["status"], "blocked")
+            self.assertTrue(blocked["blocked"])
+            self.assertEqual(blocked["tokens_used"], 0)
+
+            inst = install_into(repo_root, root, build_index=True)
+            self.assertIsNotNone(inst["snapshot"])
+            self.assertTrue((root / inst["snapshot"] / "AGENTS.md").is_file())
+            self.assertTrue((root / ".claude" / "settings.json").is_file())
+            self.assertTrue((root / ".clinerules" / "bastos-graph-memory.md").is_file())
+            self.assertTrue((root / ".kiro" / "steering" / "bastos-graph-memory.md").is_file())
+            self.assertTrue((root / ".trae" / "rules" / "bastos-graph-memory.md").is_file())
+
+            # .env nunca debe entrar al grafo
+            indexed = {n.get("path") for n in load_graph(root)["nodes"]}
+            self.assertNotIn(".env", indexed)
+
+            doc = run_doctor(root)
+            self.assertTrue(doc["healthy"])
+            self.assertEqual(doc["issues"], [])
+
+            backup = root / BACKUP_FILENAME
+            if backup.exists():
+                os.chmod(backup, stat.S_IREAD | stat.S_IWRITE)
 
 
 if __name__ == "__main__":

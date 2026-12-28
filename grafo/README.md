@@ -29,9 +29,14 @@ py -3 -m grafo schema
 py -3 -m grafo changes
 py -3 -m grafo mode [lite|full|ultra|off]
 py -3 -m grafo check "tarea" [--target simbolo]
+py -3 -m grafo remember "título" "decisión" [--kind decision]
+py -3 -m grafo recall ["consulta"] [--limit 6]
+py -3 -m grafo forget "ID-o-título"
+py -3 -m grafo flow status|start|freeze|complete|reset
 py -3 -m grafo review [--file ruta]
 py -3 -m grafo audit
 py -3 -m grafo debt [--marker palabra]
+py -3 -m grafo doctor
 py -3 -m grafo restore-rules
 py -3 -m grafo update [--check]
 py -3 -m grafo read "archivo" [--no-embed] [--force]
@@ -47,6 +52,7 @@ Antes de cada consulta, **Bastos Graph Memory** compara hashes SHA-256 y reindex
 ## Guías integradas para todos los agentes de IA
 
 - `grafo/guides/SKILL.md`: modo de cambio mínimo completo (`lite`, `full`, `ultra`, `off`) con escalera de 6 peldaños conectada a **Bastos Graph Memory** (`check`).
+- `grafo/guides/WORKFLOW.md`: memoria entre sesiones (`remember`/`recall`), delegación proporcional (inline por defecto), TDD mínimo, máquina de estados en disco (`flow`) y bloqueo de secretos (`deny-list`).
 - `grafo/guides/REVIEW.md`: revisión de cambios con detección de llamadores externos fuera del diff (`review`).
 - `grafo/guides/AUDIT.md`: auditoría priorizada del repositorio completo (`audit`).
 - `grafo/guides/DEBT.md`: registro automático de comentarios `shortcut: <límite>, <cuándo mejorar>` (`debt`).
@@ -77,7 +83,7 @@ Abre la interfaz visual local de **Bastos Graph Memory** (**BastosBrothers.sa**)
 py -3 -m grafo install C:\ruta\a\tu-proyecto
 ```
 
-Copia `grafo/`, instala las reglas de **Bastos Graph Memory** (**BastosBrothers.sa**), crea el archivo de respaldo en solo lectura `reglas-respaldo.lock.md`, añade el bloque común a los archivos de agentes sin sobrescribir reglas previas, fusiona `.mcp.json`, `.cursor/mcp.json` y `.vscode/mcp.json`, instala el workflow de actualización automática (`.github/workflows/bastos-graph-memory-update.yml`), actualiza `.gitignore` y construye el índice inicial.
+Copia `grafo/`, guarda un snapshot automático en `grafo/out/backups/` antes de tocar archivos existentes, instala las reglas de **Bastos Graph Memory** (**BastosBrothers.sa**) para 15+ agentes (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.windsurfrules`, Copilot, Cursor, `.clinerules/`, `.kiro/steering/`, `.trae/rules/`), configura el `deny-list` de seguridad en `.claude/settings.json`, crea el archivo de respaldo en solo lectura `reglas-respaldo.lock.md`, fusiona los archivos MCP, instala el workflow de actualización automática, actualiza `.gitignore` y construye el índice inicial.
 
 ## Actualización automática en proyectos externos
 

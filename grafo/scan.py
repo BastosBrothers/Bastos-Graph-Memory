@@ -8,6 +8,7 @@ from grafo.documents import DOC_EXT, IGNORED_COMPLEX_EXT
 from grafo.hashes import file_sha256
 from grafo.ignore import is_ignored, load_patterns
 from grafo.paths import posix_rel
+from grafo.security import is_sensitive_path
 
 TEXT_EXT = {
     ".md",
@@ -101,6 +102,8 @@ def iter_files(root: Path) -> list[Path]:
             if not entry.is_file():
                 continue
             if is_ignored(root, entry, patterns, is_dir=False):
+                continue
+            if is_sensitive_path(entry):
                 continue
             if classify(entry) is None:
                 continue

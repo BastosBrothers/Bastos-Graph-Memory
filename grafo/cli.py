@@ -10,9 +10,11 @@ from typing import Any
 
 from grafo.analysis import architecture, calls, change_impact, dead_code, outline, routes, schema, snippet
 from grafo.desktop import launch_desktop
+from grafo.doctor import run_doctor
 from grafo.documents import read_document
 from grafo.install import install_into, restore_rules
 from grafo.mcp import serve
+from grafo.memory import VALID_KINDS, forget, recall, remember
 from grafo.paths import find_root
 from grafo.policy import LEVELS, audit_context, check_task, debt_ledger, execution_mode, review_context
 from grafo.query import impact, path_between, query_graph
@@ -20,6 +22,7 @@ from grafo.refresh import ensure_fresh, refresh
 from grafo.semantic import detect_backend
 from grafo.store import load_graph, load_manifest
 from grafo.updater import run_update
+from grafo.workflow import RISK_TIERS, SCOPES, flow_complete, flow_freeze, flow_reset, flow_start, flow_status
 
 
 def _print(data: dict[str, Any], as_text: bool) -> None:
@@ -111,6 +114,33 @@ def _as_text(data: dict[str, Any]) -> str:
             if data.get("summary"):
                 lines.append("--- resumen ---")
                 lines.append(str(data.get("summary")))
+    elif data.get("command") == "remember":
+        entry = data.get("entry") or {}
+        lines = [f"{data.get('action')}: [{entry.get('id')}] ({entry.get('kind')}) {entry.get('title')} — {entry.get('decision')} (total={data.get('total')})"]
+    elif data.get("command") == "recall":
+        matches = data.get("matches") or []
+        lines = [f"memories: {len(matches)}/{data.get('total')}"]
+        for m in matches:
+            lines.append(f"- [{m.get('id')}] ({m.get('kind')}) {m.get('title')}: {m.get('decision')}")
+    elif data.get("command") == "forget":
+        lines = [f"removed: {data.get('removed')} | remaining: {data.get('total')}"]
+    elif data.get("command") == "flow":
+        lines = [
+            f"state: {data.get('state')} | risk: {data.get('risk')} | scope: {data.get('scope')}",
+            f"task: {data.get('task') or '-'}",
+            f"next_valid: {', '.join(data.get('next_valid') or [])} | candidate_intact: {data.get('candidate_intact')}",
+        ]
+        if data.get("drift_files"):
+            lines.append("drift: " + ", ".join(data["drift_files"]))
+    elif data.get("command") == "doctor":
+        lines = [f"project: {data.get('project')} ({data.get('vendor')}) | healthy: {data.get('healthy')}"]
+        for chk in data.get("checks") or []:
+            mark = "OK" if chk.get("ok") else "FAIL"
+            lines.append(f"- [{mark}] {chk.get('name')}: {chk.get('detail')}")
+        for warn in data.get("warnings") or []:
+            lines.append(f"warning: {warn}")
+        for issue in data.get("issues") or []:
+            lines.append(f"issue: {issue}")
     elif data.get("command") == "check":
         lines.append(f"mode: {data.get('mode')} | task: {data.get('task')}")
         reusable = data.get("reusable") or []
@@ -267,6 +297,27 @@ def build_parser() -> argparse.ArgumentParser:
     read_cmd.add_argument("file", help="Ruta al documento (PDF, DOCX, PPTX, ODT, RTF) o imagen")
     read_cmd.add_argument("--no-embed", action="store_true", help="No escribir metadata embebida dentro del archivo; usar solo caché local")
     read_cmd.add_argument("--force", action="store_true", help="Forzar reanálisis ignorando metadata/caché previa")
+    rem_cmd = sub.add_parser("remember", help="Guarda una decisión o convención compacta entre sesiones", parents=[shared])
+    rem_cmd.add_argument("title", help="Título corto de la decisión")
+    rem_cmd.add_argument("decision", help="Resumen compacto de la decisión (máx. 280 chars)")
+    rem_cmd.add_argument("--kind", choices=VALID_KINDS, default="decision")
+    rem_cmd.add_argument("--tag", dest="tags", action="append", default=None)
+    rem_cmd.add_argument("--file", dest="files", action="append", default=None)
+    rec_cmd = sub.add_parser("recall", help="Recupera decisiones guardadas entre sesiones", parents=[shared])
+    rec_cmd.add_argument("query_text", nargs="?", default="")
+    rec_cmd.add_argument("--limit", type=int, default=6)
+    rec_cmd.add_argument("--kind", choices=VALID_KINDS, default=None)
+    fgt_cmd = sub.add_parser("forget", help="Elimina una decisión guardada por ID o título", parents=[shared])
+    fgt_cmd.add_argument("identifier")
+    flow_cmd = sub.add_parser("flow", help="Máquina de estados determinista en disco y congelado de revisión por riesgo", parents=[shared])
+    flow_cmd.add_argument("action", choices=("status", "start", "freeze", "complete", "reset"))
+    flow_cmd.add_argument("items", nargs="*", help="Tarea (para start) o archivos (para freeze)")
+    flow_cmd.add_argument("--risk", choices=RISK_TIERS, default="low")
+    flow_cmd.add_argument("--scope", choices=SCOPES, default="inline")
+    flow_cmd.add_argument("--spec", default="")
+    flow_cmd.add_argument("--outcome", choices=("ready", "needs_decision"), default="ready")
+    flow_cmd.add_argument("--note", default="")
+    sub.add_parser("doctor", help="Diagnóstico de salud de solo lectura de Bastos Graph Memory", parents=[shared])
     sub.add_parser("mcp", help="Servidor MCP por stdin/stdout", parents=[shared])
     return parser
 
@@ -298,6 +349,40 @@ def main(argv: list[str] | None = None) -> int:
             report["command"] = "read"
             _print(report, args.text)
             return 0
+        if args.command == "remember":
+            report = remember(root, args.title, args.decision, kind=args.kind, tags=args.tags, files=args.files)
+            report["command"] = "remember"
+            _print(report, args.text)
+            return 0
+        if args.command == "recall":
+            report = recall(root, args.query_text, limit=args.limit, kind=args.kind)
+            report["command"] = "recall"
+            _print(report, args.text)
+            return 0
+        if args.command == "forget":
+            report = forget(root, args.identifier)
+            report["command"] = "forget"
+            _print(report, args.text)
+            return 0
+        if args.command == "flow":
+            if args.action == "status":
+                report = flow_status(root)
+            elif args.action == "start":
+                report = flow_start(root, " ".join(args.items), risk=args.risk, scope=args.scope, spec_file=args.spec)
+            elif args.action == "freeze":
+                report = flow_freeze(root, list(args.items))
+            elif args.action == "complete":
+                report = flow_complete(root, outcome=args.outcome, note=args.note)
+            else:
+                report = flow_reset(root)
+            report["command"] = "flow"
+            _print(report, args.text)
+            return 0
+        if args.command == "doctor":
+            report = run_doctor(root)
+            report["command"] = "doctor"
+            _print(report, args.text)
+            return 0 if report.get("healthy") else 2
         if args.command == "mode":
             report = execution_mode(root, level=args.level)
             report["command"] = "mode"
